@@ -74,7 +74,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   one minus the *lower* bound on the failure rate. The correct value, used by
   its companions `jrc_ss_discrete` and `jrc_verify_discrete`, is
   `1 - qbeta(C, f + 1, n - f)`. At 95 % confidence: n = 59, f = 0 reported
-  0.9991 instead of 0.9500; n = 203, f = 10 reported 0.9693 instead of
+  0.9991 instead of 0.9505; n = 203, f = 10 reported 0.9693 instead of
   0.9179. The error is non-conservative: a result could appear to
   demonstrate a proportion it does not. `jrc_ss_discrete` (sample size) and
   `jrc_verify_discrete` (verdict) were not affected.
