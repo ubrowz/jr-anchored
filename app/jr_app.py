@@ -1262,14 +1262,18 @@ if not _register_offer_dismissed():
             st.rerun()
     st.sidebar.markdown("---")
 
+# Sidebar page labels used in more than one place.
+PAGE_SCRIPTS = "📜  Scripts"
+PAGE_AI      = "🤖  AI Validation"   # dom module: app/dom_domain.py
+
 page = st.sidebar.radio(
     "Navigation",
-    ["Scripts", "🧪  Clinical", "🧭  Operating domain", "⚙  Settings", "🔧  Admin"],
+    [PAGE_SCRIPTS, "🧪  Clinical", PAGE_AI, "⚙  Settings", "🔧  Admin"],
     label_visibility="collapsed",
 )
 st.sidebar.markdown("---")
 
-if page == "Scripts":
+if page == PAGE_SCRIPTS:
     module_choice = st.sidebar.selectbox("Module", list(CATALOGUE.keys()))
     scripts_in_module = CATALOGUE[module_choice]
     script_choice = st.sidebar.selectbox("Script", list(scripts_in_module.keys()))
@@ -2394,12 +2398,12 @@ if page == "🧪  Clinical":
     st.stop()
 
 # ---------------------------------------------------------------------------
-# Operating-domain page (renders and stops). Guided stages 1 to 4 of the
+# AI Validation page, the dom module (renders and stops). Guided stages 1 to 4 of the
 # operating-domain guideline plus an expert view; orchestration only, every
 # result from the dom R scripts through jrrun (app/dom_domain.py).
 # ---------------------------------------------------------------------------
 
-if page == "🧭  Operating domain":
+if page == PAGE_AI:
     if APP_DIR not in sys.path:
         sys.path.insert(0, APP_DIR)
     import dom_domain
@@ -3158,5 +3162,5 @@ if not _env["all_ok"]:
 
 
 
-if page == "Scripts":
+if page == PAGE_SCRIPTS:
     render_script_panel(module_choice, script_choice, cfg, param_type)

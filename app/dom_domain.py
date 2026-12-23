@@ -1,5 +1,5 @@
 """
-dom_domain.py — Operating-domain GUI page (the dom module).
+dom_domain.py — AI Validation GUI page (the dom module, operating-domain guideline).
 
 A guided workflow through the four stages of the JR Anchored Operating-domain
 guideline for AI in medical devices, plus an expert view with every tool and
@@ -703,14 +703,16 @@ TOOL_FN = {
 # ---------------------------------------------------------------------------
 
 def render_dom_domain(*, JRRUN, BASH_PREFIX, PROJECT_ROOT):
-    """Entry point called from jr_app.py when the Operating domain page is active."""
+    """Entry point called from jr_app.py when the AI Validation page is active."""
     st.session_state["dom_cfg"] = {"JRRUN": JRRUN, "BASH_PREFIX": list(BASH_PREFIX),
                                    "PROJECT_ROOT": PROJECT_ROOT}
     st.session_state["dom_root"] = PROJECT_ROOT
-    st.markdown("## Operating domain")
-    st.caption("Validate an AI component for the domain where it will be used, following the JR Anchored "
-               "Operating-domain guideline. Every result comes from the validated R scripts through jrrun. "
-               "Uploaded files are copied to a temporary folder on this computer.")
+    st.markdown("## AI validation in the use domain")
+    st.markdown("Does the AI component perform where it will be used, not only on the data it was "
+                "tested on?")
+    st.caption("Follows the JR Anchored Operating-domain guideline for AI in medical devices. Every result "
+               "comes from the validated R scripts through jrrun. Uploaded files are copied to a temporary "
+               "folder on this computer.")
     mode = st.radio("Mode", ["Guided workflow (stages 1 to 4)", "Expert (all tools, all parameters)"],
                     horizontal=True, key="dom_mode", label_visibility="collapsed")
     st.markdown("---")
