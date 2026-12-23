@@ -391,6 +391,7 @@ EVIDENCE_GLOBS = {
     "clinical":   "clinical_oq_execution_*.txt",
     "corr":       "corr_oq_execution_*.txt",
     "curve":      "curve_oq_execution_*.txt",
+    "dom":        "dom_oq_execution_*.txt",
     "msa":        "msa_oq_execution_*.txt",
     "rdt":        "rdt_oq_execution_*.txt",
     "shelf_life": "shelf_life_oq_execution_*.txt",

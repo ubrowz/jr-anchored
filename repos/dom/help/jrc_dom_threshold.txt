@@ -1,0 +1,51 @@
+Description: Threshold certifier (operating-domain guideline, stage 2). Chooses
+             a decision threshold on calibration data that carries a
+             guarantee on new cases from the same domain. The usual "score
+             that gives 90 % sensitivity on the calibration set" reaches the
+             target on new data well under half the time. This script allows
+             only as many misses among the calibration positives as would
+             still prove the limit with the exact one-sided Clopper-Pearson
+             rule (the rule of jrc_clinical_dx_ss --exact). Records of one
+             patient are counted once. Reports the certified threshold (or how
+             many independent cases are still needed), nearby thresholds with
+             the confidence each gives, the stability of the threshold under
+             patient resampling, and the range that carries both claims.
+             Base R only.
+
+Usage: jrc_dom_threshold <predictions.csv> --score COL --label COL
+                         [--sensitivity-at-least L] [--specificity-at-least L]
+                         [--patient COL] [--positive VALUE]...
+                         [--lower-is-positive] [--where COLUMN=VALUE[,VALUE]]...
+                         [--confidence C] [--boot B]
+
+Arguments:
+       predictions.csv          one row per case (CSV, TSV or semicolon-
+                                separated) with a score and a reference label.
+                                Wide table: this module is a documented
+                                exception to the id,value convention
+       --score COL              column with the model score
+       --label COL              column with the reference label
+       --sensitivity-at-least L the highest threshold that still guarantees
+                                sensitivity >= L
+       --specificity-at-least L the lowest threshold that still guarantees
+                                specificity >= L (give one or both)
+       --patient COL            patient column; records of one patient are
+                                not independent and are counted once
+       --positive VALUE         label value meaning positive (repeatable);
+                                default 1, true, yes, y, pos, positive
+       --lower-is-positive      a lower score means positive
+       --where COLUMN=V[,V]     keep only these rows, e.g. role=calibration
+                                (repeatable; all must hold)
+       --confidence C           one-sided confidence, default 0.95
+       --boot B                 patient resamples for the stability range,
+                                default 1000; 0 skips it
+       -h| --help               Show this help message
+
+Output:  A Markdown certificate, printed and written to the output folder
+         (JR_OUT_DIR, default ~/Downloads) as
+         <YYYYMMDD_HHMMSS>_jrc_dom_threshold.md. Write the chosen threshold in
+         the validation plan before the validation data are opened, then
+         judge it with jrc_dom_subgroups.
+
+Example:
+       jrc_dom_threshold demo_ecg_predictions.csv --score af_score --label af --patient patient_id --where role=calibration --sensitivity-at-least 0.90 --specificity-at-least 0.90

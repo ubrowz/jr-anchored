@@ -1,0 +1,116 @@
+"""Generate the dom OQ fixtures. Run once; the CSVs are committed.
+
+    python3 generate_fixtures.py            (from repos/dom/oq/data/)
+
+Each fixture has a planted, known answer; see the test files for the cases.
+Standard library only, fixed seeds.
+"""
+import csv
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "reference"))
+
+
+def write(name, header, rows, delimiter=","):
+    with open(os.path.join(HERE, name), "w", newline="") as fh:
+        w = csv.writer(fh, delimiter=delimiter)
+        w.writerow(header)
+        w.writerows(rows)
+
+
+def shift_devices():
+    """Prototype test table. A: as calibrated. B: scores x0.6 (ranking kept). C: 5 positives."""
+    rnd = random.Random(0)
+    rows, i = [], 0
+    for dev, n_pos, n_neg, scale in (("A", 300, 600, 1.0), ("B", 300, 600, 0.6), ("C", 5, 100, 1.0)):
+        for k in range(n_pos + n_neg):
+            pos = k < n_pos
+            s = rnd.uniform(0.55, 1.0) if pos else rnd.uniform(0.0, 0.5)
+            if pos and rnd.random() < 0.02:
+                s = rnd.uniform(0.0, 0.5)
+            rows.append([i, f"P{i}", dev, int(pos), f"{s * scale:.4f}"])
+            i += 1
+    write("dom_shift_devices.csv", ["id", "patient", "device", "y", "score"], rows)
+
+
+def ranks():
+    """100 positives with scores 1..100 and 200 negatives with scores 0/200..199/200."""
+    rows = [[f"p{i}", f"p{i}", 1, i] for i in range(1, 101)]
+    rows += [[f"n{i}", f"n{i}", 0, f"{i / 200:.3f}"] for i in range(200)]
+    write("dom_ranks.csv", ["id", "patient", "y", "score"], rows)
+
+
+def few_and_paired():
+    """dom_few_pos: 11 positives. dom_paired_pos: 40 positive records from 20 patients."""
+    rows = [[f"p{i}", 1, f"{0.5 + i / 100:.2f}"] for i in range(11)]
+    rows += [[f"n{i}", 0, f"{i / 100:.2f}"] for i in range(40)]
+    write("dom_few_pos.csv", ["patient", "y", "score"], rows)
+    rows = [[f"r{i}", f"p{i // 2}", 1, f"{i / 40:.3f}"] for i in range(40)]
+    rows += [[f"s{i}", f"n{i}", 0, f"{i / 400:.4f}"] for i in range(100)]
+    write("dom_paired_pos.csv", ["id", "patient", "y", "score"], rows)
+
+
+def clustered():
+    """60 AF patients x 5 records: whether a patient's records are detected is shared within
+    the patient (12 patients missed on every record), so the patient-cluster bootstrap bound
+    is below the exact bound, which treats the 300 records as independent."""
+    rnd = random.Random(3)
+    rows, rid = [], 0
+    for p in range(60):
+        missed_patient = p < 12
+        for _ in range(5):
+            s = rnd.uniform(0.0, 0.4) if missed_patient else rnd.uniform(0.6, 1.0)
+            rows.append([f"R{rid}", f"P{p:03d}", "X", 1, f"{s:.4f}"])
+            rid += 1
+    for p in range(300):
+        rows.append([f"R{rid}", f"N{p:03d}", "X", 0, f"{rnd.uniform(0.0, 0.5):.4f}"])
+        rid += 1
+    write("dom_clustered.csv", ["id", "patient", "device", "y", "score"], rows)
+
+
+def messy():
+    """Semicolon-separated; lower score = positive; yes/no labels; 2 missing and 1
+    non-numeric score; 3 rows with no age; role column for --where."""
+    rnd = random.Random(5)
+    rows = []
+    for i in range(400):
+        pos = rnd.random() < 0.3
+        s = rnd.uniform(-1.0, 0.3) if pos else rnd.uniform(-0.2, 1.0)
+        age = "" if i < 3 else str(rnd.randint(20, 90))
+        role = "calibration" if i % 2 else "test"
+        rows.append([f"M{i}", f"Q{i}", "yes" if pos else "no", f"{s:.4f}", age, role])
+    rows[10][3] = ""
+    rows[11][3] = "n/a"
+    rows[12][3] = "abc"
+    write("dom_messy.csv", ["id", "patient", "label", "distance", "age", "role"], rows, delimiter=";")
+
+
+def sim_sets():
+    """20 calibration sets of 80 uniform positive scores (true sensitivity at t is 1 - t)."""
+    rnd = random.Random(1)
+    rows = []
+    for s in range(20):
+        for i in range(80):
+            rows.append([f"S{s}_{i}", s, 1, f"{rnd.random():.6f}"])
+    write("dom_sim_sets.csv", ["patient", "set", "y", "score"], rows)
+
+
+def verdicts():
+    """One device level per verdict, threshold 0.5, one record per patient, 50 negatives each:
+    met 290/300, notmet 70/100, toofew 27/28, needed 93/100, atlimit 88/100 detected."""
+    rows, i = [], 0
+    for dev, hit, n in (("met", 290, 300), ("notmet", 70, 100), ("toofew", 27, 28),
+                        ("needed", 93, 100), ("atlimit", 88, 100)):
+        for k in range(n):
+            rows.append([f"V{i}", dev, 1, "0.9" if k < hit else "0.1"]); i += 1
+        for k in range(50):
+            rows.append([f"V{i}", dev, 0, "0.2"]); i += 1
+    write("dom_verdicts.csv", ["patient", "device", "y", "score"], rows)
+
+
+if __name__ == "__main__":
+    shift_devices(); ranks(); few_and_paired(); clustered(); messy(); sim_sets(); verdicts()
+    print("fixtures written")

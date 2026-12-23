@@ -1,0 +1,16 @@
+# Independent reference implementation
+
+A verbatim copy of the JR Anchored operating-domain prototype (`jr_domain`,
+Python, standard library only), used by the `dom` OQ suite as a second,
+independent implementation. Each OQ test that checks a number runs this
+code on the same input as the R script and compares the results.
+
+- Source: the prototype's `metrics.py`, `samplesize.py`, `profiler.py`,
+  `threshold.py`, `subgroups.py`, copied 2026-12-23 without edits.
+- Its exact bounds come from bisection on the binomial CDF; the R scripts use
+  `qbeta`. The two methods are independent.
+- The OQ environment has no numpy, so this code gives exact bounds only (its
+  cluster bootstrap needs numpy). Parity tests therefore use data with one
+  record per patient, or `--boot 0`. The R bootstrap is tested on its own
+  properties (TC-DOM-SUB-005).
+- Do not edit these files to make a test pass. A difference is a finding.

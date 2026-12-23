@@ -1,0 +1,228 @@
+"""
+OQ test suite — Operating-domain module: jrc_dom_threshold
+
+Maps to validation plan JR-VP-DOM-001 as follows:
+
+  TC-DOM-THR-001  Demo calibration data, both claims -> exit 0, certificate
+                  written as <YYYYMMDD_HHMMSS>_jrc_dom_threshold.md in the
+                  output folder, hand-over comment with the threshold
+  TC-DOM-THR-002  Demo calibration data: R report equals the independent
+                  reference (prototype, Python) line for line
+  TC-DOM-THR-003  Rule = sample-size rule: 100 positives scored 1..100,
+                  sensitivity >= 0.90 -> 4 misses allowed, threshold 5
+  TC-DOM-THR-004  Specificity side: 200 negatives -> 12 flagged allowed, and
+                  exactly 12 negatives at or above the threshold (188 / 200)
+  TC-DOM-THR-005  11 positives -> no threshold; at least 29 needed
+  TC-DOM-THR-006  40 positive records from 20 patients -> patients counted,
+                  no threshold (20 < 29)
+  TC-DOM-THR-007  Guarantee by simulation: 400 calibration sets of 80 uniform
+                  positives, true sensitivity 1 - t >= 0.90 in >= 93 % (rule
+                  run in the reference; TC-008 shows R gives the same
+                  thresholds)
+  TC-DOM-THR-008  R threshold equals the reference on 20 simulated sets
+  TC-DOM-THR-009  Lower score = positive, semicolon-separated table, yes/no
+                  labels -> "positive if score <= ...", equals reference
+  TC-DOM-THR-010  Claims that cannot both be certified -> "No threshold
+                  carries both guarantees", equals reference
+  TC-DOM-THR-011  Missing and non-numeric scores left out and reported
+  TC-DOM-THR-012  Stability range reported with --boot; absent with --boot 0
+  TC-DOM-THR-013  No arguments -> non-zero exit, usage
+  TC-DOM-THR-014  File not found -> non-zero exit
+  TC-DOM-THR-015  --score column not in table -> non-zero exit
+  TC-DOM-THR-016  No claim given -> non-zero exit
+  TC-DOM-THR-017  Claim out of (0, 1) -> non-zero exit
+  TC-DOM-THR-018  --where column not in table -> non-zero exit
+  TC-DOM-THR-019  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+
+Numeric references (TC-003/004), exact one-sided 95 % Clopper-Pearson upper
+bound on the error rate, n = 100: f = 4 -> qbeta(0.95, 5, 96) = 0.0892 <= 0.10,
+f = 5 -> qbeta(0.95, 6, 95) = 0.1023 > 0.10, so 4 misses allowed; the
+threshold is the 5th lowest positive score, 5. n = 200 negatives: 12 allowed
+(reference samplesize.max_failures(200, 0.10) = 12).
+"""
+import os
+import random
+import re
+import sys
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+from conftest import (run, combined, data, report_path, report_text, same_report,
+                      reference_module, run_direct_rscript)
+
+SCRIPT = "jrc_dom_threshold.R"
+
+
+def demo_args():
+    return [data("demo_ecg_predictions.csv"), "--score", "af_score", "--label", "af",
+            "--patient", "patient_id", "--where", "role=calibration",
+            "--sensitivity-at-least", "0.90", "--specificity-at-least", "0.90"]
+
+
+class TestDomThreshold:
+
+    def test_tc_dom_thr_001_demo_happy_path(self):
+        r = run(SCRIPT, *demo_args())
+        assert r.returncode == 0, combined(r)
+        p = report_path(r)
+        assert p and re.fullmatch(r"\d{8}_\d{6}_jrc_dom_threshold\.md", os.path.basename(p)), p
+        md = report_text(r)
+        assert md.startswith("# Threshold certificate: demo_ecg_predictions.csv")
+        assert "**Certified threshold: positive if score >= 0.6354.**" in md
+        assert "<!-- jr-dom-threshold: 0.6354 -->" in md
+
+    def test_tc_dom_thr_002_demo_equals_reference(self):
+        args = demo_args()
+        r = run(SCRIPT, *args)
+        assert r.returncode == 0, combined(r)
+        same_report(r, "threshold", *args)
+
+    def test_tc_dom_thr_003_rule_matches_sample_size(self):
+        ss = reference_module("samplesize")
+        assert ss.max_failures(100, 0.10) == 4
+        r = run(SCRIPT, data("dom_ranks.csv"), "--score", "score", "--label", "y",
+                "--patient", "patient", "--sensitivity-at-least", "0.90", "--boot", "0")
+        md = report_text(r)
+        assert "**Certified threshold: positive if score >= 5.** At most 4 of 100 calibration positives missed." in md, md
+        assert "At this threshold the calibration sensitivity is 96 / 100 = 0.960." in md, md
+
+    def test_tc_dom_thr_004_specificity_side(self):
+        ss = reference_module("samplesize")
+        assert ss.max_failures(200, 0.10) == 12
+        r = run(SCRIPT, data("dom_ranks.csv"), "--score", "score", "--label", "y",
+                "--patient", "patient", "--specificity-at-least", "0.90", "--boot", "0")
+        md = report_text(r)
+        assert "At most 12 of 200 calibration negatives flagged." in md, md
+        # exactly the allowed 12 negatives are flagged at the certified threshold
+        assert "At this threshold the calibration specificity is 188 / 200 = 0.940." in md, md
+
+    def test_tc_dom_thr_005_too_few_positives(self):
+        r = run(SCRIPT, data("dom_few_pos.csv"), "--score", "score", "--label", "y",
+                "--patient", "patient", "--sensitivity-at-least", "0.90", "--boot", "0")
+        assert r.returncode == 0, combined(r)
+        md = report_text(r)
+        assert "**No threshold can guarantee this.**" in md
+        assert "At least 29 independent positives are needed" in md
+
+    def test_tc_dom_thr_006_patients_counted_once(self):
+        args = [data("dom_paired_pos.csv"), "--score", "score", "--label", "y",
+                "--patient", "patient", "--sensitivity-at-least", "0.90", "--boot", "0"]
+        r = run(SCRIPT, *args)
+        md = report_text(r)
+        assert "The 40 calibration positives come from 20 patients." in md, md
+        assert "**No threshold can guarantee this.**" in md, md
+        same_report(r, "threshold", *args)
+
+    def test_tc_dom_thr_007_guarantee_holds_in_simulation(self):
+        th = reference_module("threshold")
+        m = reference_module("metrics")
+        rnd = random.Random(1)
+        ok = runs = 0
+        for _ in range(400):
+            cs = [m.Case(rnd.random(), True, f"p{i}", {}) for i in range(80)]
+            s = th.sens_side(cs, 0.90, 0.95)
+            if s.threshold is not None:
+                runs += 1
+                ok += (1 - s.threshold) >= 0.90
+        assert runs == 400
+        assert ok / runs >= 0.93, ok / runs
+
+    def test_tc_dom_thr_008_r_equals_reference_on_simulated_sets(self):
+        th = reference_module("threshold")
+        m = reference_module("metrics")
+        rows = {}
+        with open(data("dom_sim_sets.csv")) as fh:
+            next(fh)
+            for line in fh:
+                pid, st, y, sc = line.strip().split(",")
+                rows.setdefault(st, []).append(float(sc))
+        for st, scores in rows.items():
+            ref = th.sens_side([m.Case(x, True, f"p{i}", {}) for i, x in enumerate(scores)], 0.90, 0.95)
+            r = run(SCRIPT, data("dom_sim_sets.csv"), "--score", "score", "--label", "y",
+                    "--patient", "patient", "--where", f"set={st}",
+                    "--sensitivity-at-least", "0.90", "--boot", "0")
+            mt = re.search(r"<!-- jr-dom-threshold: (\S+) -->", report_text(r))
+            assert mt, combined(r)
+            assert float(mt.group(1)) == ref.threshold, (st, mt.group(1), ref.threshold)
+
+    def test_tc_dom_thr_009_lower_is_positive_semicolon_table(self):
+        args = [data("dom_messy.csv"), "--score", "distance", "--label", "label",
+                "--positive", "yes", "--lower-is-positive", "--patient", "patient",
+                "--where", "role=calibration", "--sensitivity-at-least", "0.80", "--boot", "0"]
+        r = run(SCRIPT, *args)
+        md = report_text(r)
+        assert "| Score direction | lower score = positive |" in md
+        assert "**Certified threshold: positive if score <= 0.14.**" in md, md
+        same_report(r, "threshold", *args)
+
+    def test_tc_dom_thr_010_claims_cannot_both_be_certified(self):
+        args = [data("dom_messy.csv"), "--score", "distance", "--label", "label",
+                "--positive", "yes", "--lower-is-positive", "--patient", "patient",
+                "--sensitivity-at-least", "0.90", "--specificity-at-least", "0.90", "--boot", "0"]
+        r = run(SCRIPT, *args)
+        md = report_text(r)
+        assert "No threshold carries both guarantees on this calibration set" in md, md
+        assert "<!-- jr-dom-threshold" not in md
+        same_report(r, "threshold", *args)
+
+    def test_tc_dom_thr_011_missing_and_non_numeric_left_out(self):
+        r = run(SCRIPT, data("dom_messy.csv"), "--score", "distance", "--label", "label",
+                "--positive", "yes", "--lower-is-positive", "--sensitivity-at-least", "0.80",
+                "--boot", "0")
+        md = report_text(r)
+        assert "| Records used | 397 |" in md, md
+        assert "Left out: 2 records (score or label missing)." in md, md
+        assert "Left out: 1 records (score not a number)." in md, md
+
+    def test_tc_dom_thr_012_stability_range(self):
+        r = run(SCRIPT, *demo_args(), "--boot", "200")
+        md = report_text(r)
+        m = re.findall(r"Stability: .*resampled \(200 times\), the certified threshold lies between "
+                       r"(\S+) and (\S+) in 90 % of resamples\.", md)
+        assert len(m) == 2, md
+        for a, b in m:
+            assert 0 < float(a) <= float(b) < 1
+        r0 = run(SCRIPT, *demo_args(), "--boot", "0")
+        assert "Stability:" not in report_text(r0)
+
+    def test_tc_dom_thr_013_no_arguments(self):
+        r = run(SCRIPT)
+        assert r.returncode != 0
+        assert "Usage" in combined(r) or "required" in combined(r)
+
+    def test_tc_dom_thr_014_file_not_found(self):
+        r = run(SCRIPT, data("dom_ranks.csv").replace("dom_ranks", "no_such_file"),
+                "--score", "score", "--label", "y", "--sensitivity-at-least", "0.9")
+        assert r.returncode != 0
+        assert "not found" in combined(r)
+
+    def test_tc_dom_thr_015_column_not_in_table(self):
+        r = run(SCRIPT, data("dom_ranks.csv"), "--score", "nope", "--label", "y",
+                "--sensitivity-at-least", "0.9")
+        assert r.returncode != 0
+        assert "column 'nope' not in" in combined(r)
+
+    def test_tc_dom_thr_016_no_claim(self):
+        r = run(SCRIPT, data("dom_ranks.csv"), "--score", "score", "--label", "y")
+        assert r.returncode != 0
+        assert "--sensitivity-at-least and/or --specificity-at-least" in combined(r)
+
+    def test_tc_dom_thr_017_claim_out_of_range(self):
+        r = run(SCRIPT, data("dom_ranks.csv"), "--score", "score", "--label", "y",
+                "--sensitivity-at-least", "1.2")
+        assert r.returncode != 0
+        assert "strictly between 0 and 1" in combined(r)
+
+    def test_tc_dom_thr_018_where_column_not_in_table(self):
+        r = run(SCRIPT, data("dom_ranks.csv"), "--score", "score", "--label", "y",
+                "--where", "role=calibration", "--sensitivity-at-least", "0.9")
+        assert r.returncode != 0
+        assert "--where column 'role' not in" in combined(r)
+
+    def test_tc_dom_thr_019_direct_rscript_blocked_without_renv(self):
+        r = run_direct_rscript("repos/dom/R/jrc_dom_threshold.R", *demo_args())
+        assert r.returncode != 0
+        assert "RENV_PATHS_ROOT" in combined(r)

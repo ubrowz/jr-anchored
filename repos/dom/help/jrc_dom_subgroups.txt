@@ -1,0 +1,51 @@
+Description: Subgroup report (operating-domain guideline, stage 4). Judges one
+             frozen threshold in every part of the operating domain the data
+             describe: overall and per level of each --dim column (device,
+             site, operator, age band, ...). Sensitivity and specificity get
+             one-sided exact Clopper-Pearson bounds and, when patients have
+             several records, a patient-cluster bootstrap bound; the more
+             conservative decides. Verdicts: met (lower bound clears the
+             limit), not met (upper bound below it: shown worse), not shown
+             (cannot decide; with roughly how many cases would), too few.
+             Flags a threshold that no longer fits: AUROC holds while
+             sensitivity or specificity falls, as on a new device. AUROC is
+             reported, never judged. Base R only.
+
+Usage: jrc_dom_subgroups <predictions.csv> --score COL --label COL --threshold T
+                         [--sensitivity-at-least L] [--specificity-at-least L]
+                         [--dim COLUMN[=DIMENSION][:EDGES]]... [--patient COL]
+                         [--positive VALUE]... [--lower-is-positive]
+                         [--where COLUMN=VALUE[,VALUE]]...
+                         [--confidence C] [--boot B]
+
+Arguments:
+       predictions.csv          one row per case (CSV, TSV or semicolon-
+                                separated); wide table, a documented exception
+                                to the id,value convention
+       --score COL              column with the model score
+       --label COL              column with the reference label
+       --threshold T            the frozen threshold, in the table's score
+                                units (from jrc_dom_threshold)
+       --sensitivity-at-least L claim per subgroup; omit both claims for a
+       --specificity-at-least L descriptive report
+       --dim COLUMN[=DIM][:E]   a domain column (repeatable). DIM is one of
+                                device, protocol, operator, population,
+                                setting, reference, user. E are band edges for
+                                a numeric column, e.g. age=population:50,70
+                                gives <50, 50 to <70, >=70
+       --patient COL            patient column, for the cluster bootstrap
+       --positive VALUE         label value meaning positive (repeatable)
+       --lower-is-positive      a lower score means positive
+       --where COLUMN=V[,V]     keep only these rows, e.g. role=test
+       --confidence C           one-sided confidence, default 0.95
+       --boot B                 cluster bootstrap resamples, default 2000;
+                                0 gives exact bounds only
+       -h| --help               Show this help message
+
+Output:  A Markdown report, printed and written to the output folder
+         (JR_OUT_DIR, default ~/Downloads) as
+         <YYYYMMDD_HHMMSS>_jrc_dom_subgroups.md. Subgroups the validation plan
+         did not name are description, not claims.
+
+Example:
+       jrc_dom_subgroups demo_ecg_predictions.csv --score af_score --label af --patient patient_id --where role=test --threshold 0.6354 --sensitivity-at-least 0.90 --specificity-at-least 0.90 --dim cart_model=device --dim site=setting --dim age=population:50,70

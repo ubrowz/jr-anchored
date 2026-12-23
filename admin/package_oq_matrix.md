@@ -79,6 +79,15 @@ If any other clinical script gains a package import, add the package rows here
 AND to `get_affected()`/`resolve_alias()` in `admin_oq_all_smart` in the same
 commit.
 
+In the **operating-domain module** (`dom`), every script is base R only
+(`stats`, `utils`): `jrc_dom_threshold` and `jrc_dom_subgroups` (and their shared
+`repos/dom/R/lib/dom_core.R`) import nothing pinned, so no package bump triggers
+them, and `dom` has no column or `get_affected()` entry. They run in every full
+`admin_oq_all` (auto-discovered via `repos/dom/admin_dom_oq`). If a dom script
+gains a package import (for example an image package for `jrc_dom_dupcheck`),
+add the package rows here AND to `get_affected()`/`resolve_alias()` in the same
+commit.
+
 `stats` and `grid` ship with base R — only need retesting if R itself is
 version-bumped (run `admin_oq_all` in that case).
 
