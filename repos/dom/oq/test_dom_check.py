@@ -1,0 +1,300 @@
+"""
+OQ test suite — Operating-domain module: jrc_dom_check
+
+Maps to validation plan JR-VP-DOM-001 as follows:
+
+  TC-DOM-CHK-001  Demo test data, error from --score/--label/--threshold, cut
+                  set on the calibration rows -> exit 0, report written as
+                  <YYYYMMDD_HHMMSS>_jrc_dom_check.md; equals the reference
+  TC-DOM-CHK-002  Demo with --reference cart_model=A -> silent failure on cart
+                  model B (passes 93 %, error 9.1 %), and the check refuses
+                  the errors on cart model C; equals the reference
+  TC-DOM-CHK-003  Prototype site fixture: one planted site of each kind is
+                  named, and only those: silent failure B, refuses the errors
+                  C, refuses for nothing D, passes the wrong cases E; nothing
+                  on A; equals the reference
+  TC-DOM-CHK-004  Cut set so 95 % of the 400 calibration rows pass -> basis
+                  text and cut 0.943
+  TC-DOM-CHK-005  --correct and --pred/--label give the same error table
+  TC-DOM-CHK-006  Pass/fail check (--accept-values) equals the numeric check
+                  at the same cut; no table of other cuts
+  TC-DOM-CHK-007  --in-domain high on confidence = 3 - distance equals
+                  --in-domain low on distance; other cuts shown in the
+                  table's units; equals the reference
+  TC-DOM-CHK-008  Claim verdicts for error <= 0.05, one planted site each:
+                  met 2/200, not met 30/100, not shown 5/100, too few (< 59)
+                  0/20, nothing passes
+  TC-DOM-CHK-009  Weak relation: check value unrelated to errors -> AUROC
+                  < 0.70 finding
+  TC-DOM-CHK-010  Subgroup that passes nothing and refuses for nothing ->
+                  reported with "passed –" (the reference fails here: known
+                  defect, see reference/README.md)
+  TC-DOM-CHK-011  Unknown correctness left out, missing check value counted
+                  as refused, both noted; semicolon table; equals reference
+  TC-DOM-CHK-012  Patient-cluster bootstrap: 60 patients x 5 records, 12
+                  wrong on every record -> upper bound above the exact
+                  0.242, within 0.02 of an independent stdlib bootstrap
+  TC-DOM-CHK-013  --boot 0 -> exact upper bound 0.242; equals reference
+  TC-DOM-CHK-014  Table of other cuts: 8 rows, 100 % .. 50 % passed
+  TC-DOM-CHK-015  No --dim -> "No subgroups were given"
+  TC-DOM-CHK-016  No way to tell an error, or two -> non-zero exit
+  TC-DOM-CHK-017  --score without --threshold -> non-zero exit
+  TC-DOM-CHK-018  No --cut, --cut-on or --accept-values -> non-zero exit
+  TC-DOM-CHK-019  Numeric check without --in-domain -> non-zero exit
+  TC-DOM-CHK-020  --check column not in table -> non-zero exit
+  TC-DOM-CHK-021  --cut-on rows with no numeric check value -> non-zero exit
+  TC-DOM-CHK-022  --reference with no matching rows -> non-zero exit
+  TC-DOM-CHK-023  File not found -> non-zero exit
+  TC-DOM-CHK-024  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+
+Numeric references: from the reference implementation (exact bounds by
+bisection on the binomial CDF; R uses qbeta). TC-008 "too few (< 59)": 0
+errors in n cases proves <= 0.05 when 1 - 0.05^(1/n) <= 0.05, first at
+n = 59 (58.4 -> 59). TC-012/013 exact upper bound for 60 / 300 errors:
+qbeta(0.95, 61, 240) = 0.242.
+"""
+import random
+import re
+import subprocess
+import sys
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+from conftest import (run, combined, data, report_path, report_text, same_report,
+                      run_direct_rscript, REFERENCE_DIR)
+
+SCRIPT = "jrc_dom_check.R"
+
+
+def demo_args(*extra):
+    return [data("demo_ecg_predictions.csv"), "--score", "af_score", "--label", "af",
+            "--threshold", "0.6354", "--check", "domain_distance", "--in-domain", "low",
+            "--cut-on", "role=calibration", "--pass-share", "0.95", "--where", "role=test",
+            "--patient", "patient_id", "--dim", "cart_model=device", "--dim", "site=setting", *extra]
+
+
+def sites_args(*extra):
+    return [data("dom_check_sites.csv"), "--patient", "patient", "--where", "role=test",
+            "--dim", "site=setting", *extra]
+
+
+def section(md, title):
+    return md.split(f"## {title}", 1)[1].split("\n## ", 1)[0]
+
+
+def level_row(md, dim, level):
+    per = md.split(f"### {dim}", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
+    for line in per.splitlines():
+        if line.startswith(f"| {level} |"):
+            return [c.strip() for c in line.strip("|").split("|")]
+    return None
+
+
+class TestDomCheck:
+
+    def test_tc_dom_chk_001_demo_happy_path(self):
+        args = demo_args("--error-at-most", "0.10")
+        r = run(SCRIPT, *args)
+        assert r.returncode == 0, combined(r)
+        assert re.search(r"\d{8}_\d{6}_jrc_dom_check\.md$", report_path(r))
+        md = report_text(r)
+        assert md.startswith("# Domain-check evaluation: demo_ecg_predictions.csv")
+        same_report(r, "domaincheck", *args)
+
+    def test_tc_dom_chk_002_demo_silent_failure(self):
+        args = demo_args("--reference", "cart_model=A")
+        r = run(SCRIPT, *args)
+        f = section(report_text(r), "Findings")
+        assert "**Silent failure \u2014 cart_model = B:** the check passes 93% of these cases, " \
+               "but the model is wrong on 9.1% of the 927 cases it passes" in f, f
+        assert "cart_model: the check refuses the errors in C" in f, f
+        same_report(r, "domaincheck", *args)
+
+    def test_tc_dom_chk_003_one_planted_site_of_each_kind(self):
+        args = sites_args("--correct", "correct", "--check", "distance", "--in-domain", "low",
+                          "--cut-on", "role=calibration", "--pass-share", "0.95",
+                          "--reference", "site=A", "--error-at-most", "0.10")
+        r = run(SCRIPT, *args)
+        f = section(report_text(r), "Findings")
+        assert "Silent failure \u2014 site = B" in f
+        assert "the check refuses the errors in C" in f
+        assert "site = D: the check refuses" in f
+        assert "The check passes the wrong cases \u2014 site = E" in f
+        assert "site = A" not in f
+        assert f.count("Silent failure") == 1 and f.count("passes the wrong cases") == 1
+        same_report(r, "domaincheck", *args)
+
+    def test_tc_dom_chk_004_cut_on_calibration_rows(self):
+        md = report_text(run(SCRIPT, *sites_args("--correct", "correct", "--check", "distance",
+                                                 "--in-domain", "low", "--cut-on", "role=calibration")))
+        assert "| Check | passes if distance <= 0.943 (cut: 95% of the 400 rows with role=calibration pass) |" in md, md
+
+    def test_tc_dom_chk_005_correct_and_pred_label_agree(self):
+        common = ["--check", "distance", "--in-domain", "low", "--cut", "1.0"]
+        a = report_text(run(SCRIPT, *sites_args("--correct", "correct", *common)))
+        b = report_text(run(SCRIPT, *sites_args("--pred", "pred", "--label", "label", *common)))
+        t = "Does the check refuse the errors?"
+        assert section(a, t) == section(b, t)
+
+    def test_tc_dom_chk_006_pass_fail_check_equals_numeric(self):
+        num = report_text(run(SCRIPT, *sites_args("--correct", "correct", "--check", "distance",
+                                                  "--in-domain", "low", "--cut", "1.0")))
+        qc = report_text(run(SCRIPT, *sites_args("--correct", "correct", "--check", "qc",
+                                                 "--accept-values", "pass")))
+        t = "Does the check refuse the errors?"
+        strip_auc = lambda s: re.sub(r" AUROC of the check value.*?first\)\.", "", s)
+        assert strip_auc(section(num, t)) == strip_auc(section(qc, t))
+        assert "| Check | passes if qc is one of pass (cut: given) |" in qc
+        assert "## Stricter or looser cuts" not in qc
+
+    def test_tc_dom_chk_007_in_domain_high(self):
+        low = report_text(run(SCRIPT, *sites_args("--correct", "correct", "--check", "distance",
+                                                  "--in-domain", "low", "--cut", "1.0")))
+        args = sites_args("--correct", "correct", "--check", "confidence", "--in-domain", "high",
+                          "--cut", "2.0")
+        r = run(SCRIPT, *args)
+        high = report_text(r)
+        t = "Does the check refuse the errors?"
+        assert section(low, t) == section(high, t)
+        cuts = [l.split("|")[2].strip() for l in section(high, "Stricter or looser cuts").splitlines()
+                if re.match(r"\| \d+% \|", l)]
+        assert cuts and all(0 <= float(c) <= 3 for c in cuts), cuts
+        same_report(r, "domaincheck", *args)
+
+    def test_tc_dom_chk_008_claim_verdicts(self):
+        md = report_text(run(SCRIPT, data("dom_check_verdicts.csv"), "--correct", "correct",
+                             "--check", "qc", "--accept-values", "pass", "--dim", "site=setting",
+                             "--error-at-most", "0.05"))
+        assert level_row(md, "site", "met")[-1] == "met"
+        assert level_row(md, "site", "notmet")[-1] == "**not met**"
+        assert level_row(md, "site", "notshown")[-1] == "not shown"
+        assert level_row(md, "site", "toofew")[-1] == "too few (< 59)"
+        assert level_row(md, "site", "nonepass")[-1] == "nothing passes"
+
+    def test_tc_dom_chk_009_weak_relation(self):
+        md = report_text(run(SCRIPT, data("dom_check_clustered.csv"), "--correct", "correct",
+                             "--patient", "patient", "--check", "distance", "--in-domain", "low",
+                             "--cut", "0.8", "--boot", "0"))
+        assert "**The check value relates only weakly to the errors**" in md
+
+    def test_tc_dom_chk_010_nothing_passes_and_refuses_for_nothing(self):
+        args = [data("dom_check_verdicts.csv"), "--correct", "correct", "--check", "qc",
+                "--accept-values", "pass", "--dim", "site=setting"]
+        r = run(SCRIPT, *args)
+        assert r.returncode == 0, combined(r)
+        assert "site = nonepass: the check refuses 100% without lowering the error " \
+               "(refused 10.0%, passed \u2013)." in report_text(r)
+        ref = subprocess.run([sys.executable, "-m", "jr_domain.domaincheck"] + args,
+                             capture_output=True, encoding="utf-8", cwd=REFERENCE_DIR)
+        assert ref.returncode != 0 and "TypeError" in ref.stderr     # known reference defect
+
+    def test_tc_dom_chk_011_unknown_and_missing_values(self):
+        args = [data("dom_check_messy.csv"), "--correct", "correct", "--check", "distance",
+                "--in-domain", "low", "--cut", "1.5", "--error-at-most", "0.2"]
+        r = run(SCRIPT, *args)
+        md = report_text(r)
+        assert "| Records | 116 |" in md
+        assert "Note: 4 records \u2014 correctness unknown." in md
+        assert "Note: 5 records \u2014 check value missing (counted as refused)." in md
+        same_report(r, "domaincheck", *args)
+
+    def test_tc_dom_chk_012_cluster_bootstrap(self):
+        md = report_text(run(SCRIPT, data("dom_check_clustered.csv"), "--correct", "correct",
+                             "--patient", "patient", "--check", "distance", "--in-domain", "low",
+                             "--cut", "2"))
+        row = [l for l in section(md, "Does the check refuse the errors?").splitlines()
+               if l.startswith("| passed |")][0]
+        up = float(row.strip("|").split("|")[-1])
+        assert "| passed | 300 | 60 | 20.0% |" in row
+        assert up > 0.242
+        per = {}
+        with open(data("dom_check_clustered.csv")) as fh:
+            next(fh)
+            for line in fh:
+                _, pid, corr, _ = line.strip().split(",")
+                kn = per.setdefault(pid, [0, 0])
+                kn[0] += corr == "1"
+                kn[1] += 1
+        kn = list(per.values())
+        rnd = random.Random(0)
+        rates = sorted(sum(a for a, _ in d) / sum(b for _, b in d)
+                       for d in (rnd.choices(kn, k=len(kn)) for _ in range(20000)))
+        pos = 0.05 * (len(rates) - 1)
+        lo = rates[int(pos)] + (pos - int(pos)) * (rates[int(pos) + 1] - rates[int(pos)])
+        assert abs(up - (1 - lo)) <= 0.02, (up, 1 - lo)
+
+    def test_tc_dom_chk_013_exact_only_with_boot_zero(self):
+        args = [data("dom_check_clustered.csv"), "--correct", "correct", "--patient", "patient",
+                "--check", "distance", "--in-domain", "low", "--cut", "2", "--boot", "0"]
+        r = run(SCRIPT, *args)
+        assert "| passed | 300 | 60 | 20.0% | 0.242 |" in report_text(r)
+        same_report(r, "domaincheck", *args)
+
+    def test_tc_dom_chk_014_table_of_other_cuts(self):
+        md = report_text(run(SCRIPT, *sites_args("--correct", "correct", "--check", "distance",
+                                                 "--in-domain", "low", "--cut", "1.0")))
+        rows = [l for l in section(md, "Stricter or looser cuts").splitlines() if re.match(r"\| \d+% \|", l)]
+        shares = [l.split("|")[1].strip() for l in rows]
+        assert shares == ["100%", "99%", "95%", "90%", "80%", "70%", "60%", "50%"], shares
+
+    def test_tc_dom_chk_015_no_dimensions(self):
+        r = run(SCRIPT, data("dom_check_messy.csv"), "--correct", "correct", "--check", "distance",
+                "--in-domain", "low", "--cut", "1.5")
+        assert "**No subgroups were given**" in report_text(r)
+
+    def test_tc_dom_chk_016_exactly_one_error_source(self):
+        base = [data("dom_check_sites.csv"), "--check", "distance", "--in-domain", "low", "--cut", "1"]
+        for extra in ([], ["--correct", "correct", "--pred", "pred", "--label", "label"]):
+            r = run(SCRIPT, *base, *extra)
+            assert r.returncode != 0
+            assert "give exactly one of --correct, --pred" in combined(r)
+
+    def test_tc_dom_chk_017_score_needs_threshold(self):
+        r = run(SCRIPT, data("demo_ecg_predictions.csv"), "--score", "af_score", "--label", "af",
+                "--check", "domain_distance", "--in-domain", "low", "--cut", "1")
+        assert r.returncode != 0
+        assert "--score needs --label and --threshold" in combined(r)
+
+    def test_tc_dom_chk_018_needs_a_cut(self):
+        r = run(SCRIPT, data("dom_check_sites.csv"), "--correct", "correct", "--check", "distance",
+                "--in-domain", "low")
+        assert r.returncode != 0
+        assert "give --cut, --cut-on or --accept-values" in combined(r)
+
+    def test_tc_dom_chk_019_numeric_check_needs_direction(self):
+        r = run(SCRIPT, data("dom_check_sites.csv"), "--correct", "correct", "--check", "distance",
+                "--cut", "1")
+        assert r.returncode != 0
+        assert "needs --in-domain low" in combined(r)
+
+    def test_tc_dom_chk_020_check_column_not_in_table(self):
+        r = run(SCRIPT, data("dom_check_sites.csv"), "--correct", "correct", "--check", "nope",
+                "--in-domain", "low", "--cut", "1")
+        assert r.returncode != 0
+        assert "--check column 'nope' is not in the table" in combined(r)
+
+    def test_tc_dom_chk_021_cut_on_without_numeric_rows(self):
+        r = run(SCRIPT, data("dom_check_sites.csv"), "--correct", "correct", "--check", "distance",
+                "--in-domain", "low", "--cut-on", "role=nosuchrole")
+        assert r.returncode != 0
+        assert "--cut-on role=nosuchrole: no rows with a numeric 'distance'" in combined(r)
+
+    def test_tc_dom_chk_022_reference_without_rows(self):
+        r = run(SCRIPT, *sites_args("--correct", "correct", "--check", "distance", "--in-domain", "low",
+                                    "--cut", "1", "--reference", "site=Z"))
+        assert r.returncode != 0
+        assert "--reference site=Z: no such rows" in combined(r)
+
+    def test_tc_dom_chk_023_file_not_found(self):
+        r = run(SCRIPT, data("dom_check_sites.csv").replace("dom_check_sites", "no_such_file"),
+                "--correct", "correct", "--check", "distance", "--in-domain", "low", "--cut", "1")
+        assert r.returncode != 0
+        assert "not found" in combined(r)
+
+    def test_tc_dom_chk_024_direct_rscript_blocked_without_renv(self):
+        r = run_direct_rscript("repos/dom/R/jrc_dom_check.R", *demo_args())
+        assert r.returncode != 0
+        assert "RENV_PATHS_ROOT" in combined(r)

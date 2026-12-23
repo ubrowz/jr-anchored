@@ -190,6 +190,14 @@ dom_zero_miss_minimum <- function(limit, confidence = 0.95) {
   n
 }
 
+# Fewest cases that can prove failure rate <= limit at all (no failures);
+# prototype samplesize.plan(limit, 0.0, "at_most").n_minimum.
+dom_zero_fail_minimum <- function(limit, confidence = 0.95) {
+  n <- 1
+  while (dom_upper_bound(0, n, confidence) > limit) n <- n + 1
+  n
+}
+
 # Normal-approximation cases needed (a hint only).
 dom_approx_needed <- function(limit, expected, confidence = 0.95, power = 0.8) {
   za <- stats::qnorm(confidence); zb <- stats::qnorm(power)

@@ -1,0 +1,65 @@
+Description: Domain-check evaluator (operating-domain guideline, stage 4).
+             Tests whether a run-time check (a quality check, an
+             out-of-domain detector, a confidence rule) refuses the cases on
+             which the model is wrong, per part of the operating domain. That
+             a check passes 95 % of familiar data shows nothing. Per subgroup:
+             share passed, error among passed and refused cases, share of
+             errors refused, and with --error-at-most whether the error among
+             passed cases is at most the limit (exact one-sided Clopper-
+             Pearson, conservative over patients). Flags silent failure (the
+             check passes a subgroup where the model fails), passes the wrong
+             cases, refuses the errors, refuses for nothing, and a weak
+             relation between the check value and the errors. Adds a table of
+             stricter and looser cuts. Base R only.
+
+Usage: jrc_dom_check <predictions.csv> --check COL
+           (--correct COL | --pred COL --label COL |
+            --score COL --label COL --threshold T)
+           (--accept-values V... |
+            --in-domain {low|high} (--cut C | --cut-on COLUMN=VALUE [--pass-share S]))
+           [--where COLUMN=VALUE[,VALUE]]... [--reference COLUMN=VALUE]
+           [--error-at-most L] [--dim COLUMN[=DIMENSION][:EDGES]]...
+           [--patient COL] [--confidence C] [--boot B]
+
+Arguments:
+       predictions.csv       one row per case (CSV, TSV or semicolon-
+                             separated); wide table, a documented exception to
+                             the id,value convention
+       How to tell an error (exactly one):
+       --correct COL         1/true when the model was right
+       --correct-value V     other value(s) of --correct meaning right
+       --pred COL            the model's output; an error is pred != label
+       --score COL           a score; an error is (score >= threshold) != label
+       --label COL           the reference label (with --pred or --score)
+       --threshold T         the frozen threshold (with --score)
+       --positive V          label value meaning positive (with --score)
+       --lower-is-positive   a lower score means positive (with --score)
+       The check:
+       --check COL           column with the check's value or verdict; a
+                             missing value counts as refused
+       --accept-values V     values meaning pass, for a pass/fail check
+                             (repeatable)
+       --in-domain low|high  numeric check: low values pass (a distance) or
+                             high values pass (a confidence)
+       --cut C               the frozen cut
+       --cut-on COL=V[,V]    or set the cut on these rows so that
+                             --pass-share of them pass (default 0.95)
+       Scope and claim:
+       --where COL=V[,V]     evaluate only these rows (repeatable)
+       --reference COL=V     the familiar part of the domain to compare
+                             subgroups with (default: all records)
+       --error-at-most L     claim: error among passed cases at most L
+       --dim COL[=DIM][:E]   a domain column (repeatable), as in
+                             jrc_dom_subgroups
+       --patient COL         patient column, for the cluster bootstrap
+       --confidence C        one-sided confidence, default 0.95
+       --boot B              cluster bootstrap resamples, default 2000;
+                             0 gives exact bounds only
+       -h| --help            Show this help message
+
+Output:  A Markdown report, printed and written to the output folder
+         (JR_OUT_DIR, default ~/Downloads) as
+         <YYYYMMDD_HHMMSS>_jrc_dom_check.md.
+
+Example:
+       jrc_dom_check demo_ecg_predictions.csv --score af_score --label af --threshold 0.6354 --check domain_distance --in-domain low --cut-on role=calibration --pass-share 0.95 --where role=test --reference cart_model=A --patient patient_id --dim cart_model=device --dim site=setting

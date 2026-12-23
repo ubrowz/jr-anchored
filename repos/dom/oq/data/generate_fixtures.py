@@ -111,6 +111,70 @@ def verdicts():
     write("dom_verdicts.csv", ["patient", "device", "y", "score"], rows)
 
 
+def check_sites():
+    """Prototype domain-check table. A: familiar, 4 % errors. B: passes the check, 30 % errors
+    (silent failure). C: far away, refused, 40 % errors (caught). D: half refused at random,
+    5 % errors either way (refuses for nothing). E: mostly refused, the few passed all wrong
+    (passes the wrong cases). Extra columns: qc = pass/fail at distance 1.0 (a pass/fail
+    check), confidence = 3 - distance (a check where high values pass)."""
+    rnd = random.Random(3)
+    rows = []
+
+    def add(site, n, dist, err, role="test"):
+        for _ in range(n):
+            e = rnd.random() < err
+            rows.append([site, role, f"P{len(rows)}", f"{dist():.3f}", int(not e), "plane", "plane" if not e else "other"])
+    add("A", 400, lambda: rnd.uniform(0, 1), 0.04, role="calibration")
+    add("A", 400, lambda: rnd.uniform(0, 1), 0.04)
+    add("B", 300, lambda: rnd.uniform(0, 0.9), 0.30)
+    add("C", 300, lambda: rnd.uniform(1.5, 3), 0.40)
+    add("D", 300, lambda: rnd.choice([rnd.uniform(0, 0.9), rnd.uniform(1.5, 3)]), 0.05)
+    for i in range(200):
+        far = i >= 20
+        rows.append(["E", "test", f"P{len(rows)}", f"{rnd.uniform(1.5, 3) if far else rnd.uniform(0, 0.9):.3f}",
+                     int(far), "plane", "plane" if far else "other"])
+    for r in rows:
+        d = float(r[3])
+        r += ["pass" if d <= 1.0 else "fail", f"{3 - d:.3f}"]
+    write("dom_check_sites.csv", ["site", "role", "patient", "distance", "correct", "label", "pred", "qc",
+                                  "confidence"], rows)
+
+
+def check_verdicts():
+    """One site per claim verdict for error <= 0.05 among passed cases (pass/fail check qc):
+    met 2/200 wrong, notmet 30/100, toofew 0/20, notshown 5/100, nonepass all refused."""
+    rows, i = [], 0
+    for site, wrong, n, qc in (("met", 2, 200, "pass"), ("notmet", 30, 100, "pass"), ("toofew", 0, 20, "pass"),
+                               ("notshown", 5, 100, "pass"), ("nonepass", 3, 30, "fail")):
+        for k in range(n):
+            rows.append([f"V{i}", site, int(k >= wrong), qc]); i += 1
+    write("dom_check_verdicts.csv", ["patient", "site", "correct", "qc"], rows)
+
+
+def check_clustered():
+    """60 patients x 5 records, all passed; 12 patients wrong on every record, so the
+    patient-cluster bootstrap upper bound on the error is above the exact one. The check
+    value is unrelated to the errors (weak relation)."""
+    rnd = random.Random(9)
+    rows, rid = [], 0
+    for p in range(60):
+        for _ in range(5):
+            rows.append([f"R{rid}", f"P{p:03d}", int(p >= 12), f"{rnd.uniform(0, 1):.4f}"]); rid += 1
+    write("dom_check_clustered.csv", ["id", "patient", "correct", "distance"], rows)
+
+
+def check_messy():
+    """Semicolon-separated: 4 rows with unknown correctness, 5 with no check value."""
+    rnd = random.Random(13)
+    rows = []
+    for i in range(120):
+        corr = "" if i < 4 else str(int(rnd.random() > 0.1))
+        dist = "" if 4 <= i < 9 else f"{rnd.uniform(0, 2):.3f}"
+        rows.append([f"M{i}", corr, dist])
+    write("dom_check_messy.csv", ["patient", "correct", "distance"], rows, delimiter=";")
+
+
 if __name__ == "__main__":
     shift_devices(); ranks(); few_and_paired(); clustered(); messy(); sim_sets(); verdicts()
+    check_sites(); check_verdicts(); check_clustered(); check_messy()
     print("fixtures written")

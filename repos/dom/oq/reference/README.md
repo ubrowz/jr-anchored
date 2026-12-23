@@ -6,7 +6,7 @@ independent implementation. Each OQ test that checks a number runs this
 code on the same input as the R script and compares the results.
 
 - Source: the prototype's `metrics.py`, `samplesize.py`, `profiler.py`,
-  `threshold.py`, `subgroups.py`, copied 2026-12-23 without edits.
+  `threshold.py`, `subgroups.py`, `domaincheck.py`, `demo.py`, copied 2026-12-23 without edits.
 - Its exact bounds come from bisection on the binomial CDF; the R scripts use
   `qbeta`. The two methods are independent.
 - The OQ environment has no numpy, so this code gives exact bounds only (its
@@ -14,3 +14,11 @@ code on the same input as the R script and compares the results.
   record per patient, or `--boot 0`. The R bootstrap is tested on its own
   properties (TC-DOM-SUB-005).
 - Do not edit these files to make a test pass. A difference is a finding.
+
+## Known defect in the reference
+
+- `domaincheck.findings()` raises `TypeError` when a subgroup passes nothing
+  and is flagged "refuses for nothing" (it formats the empty passed rate,
+  `None`, as a percentage). `jrc_dom_check` prints "–" there instead.
+  TC-DOM-CHK-010 tests the R behaviour on its own, and confirms the reference
+  still fails on that input, so the deviation stays visible.
