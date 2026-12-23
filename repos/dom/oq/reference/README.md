@@ -33,3 +33,9 @@ code on the same input as the R script and compares the results.
   2026-12-23). Parity tests leave out the claim sentences, the size findings
   and the status column (`same_report(..., claim_status_deviates=True)`);
   TC-DOM-PRO-023/024 test the new rule on its own.
+- Duplicate check: v1 ports the `ids` and `files` checks only (decided
+  2026-12-23); `images`, `signals` and `vectors` are refused with a message.
+  The reference's closing line for `files` points to those checks, so
+  `normalise()` leaves it out. Relative paths in a `.lst` list are read from
+  the list's own folder (the prototype reads them from the working folder,
+  which jrrun does not keep); TC-DOM-DUP-006 tests both.

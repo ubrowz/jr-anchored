@@ -1,0 +1,46 @@
+Description: Duplicate check (operating-domain guideline, stage 3). Does a
+             test case also occur in the training (reference) data? A test
+             set that shares cases with the training data measures memory,
+             not performance. Run it before any test.
+
+               ids    the same patient (or exam) identifier in both metadata
+                      tables; '3.0' counts as '3'; empty identifiers are
+                      ignored; unique identifiers are counted
+               files  byte-identical files (SHA-256), and duplicates within
+                      each test set
+
+             Image, signal and vector similarity checks are not part of this
+             version. Similarity cannot show shared sources (two frames of
+             one video, two recordings of one patient): independence rests
+             on patient, source, site and date information. Base R only.
+
+Usage: jrc_dom_dupcheck ids   --reference TABLE --test [NAME=]TABLE... --column COL
+                              [--review N] [--pairs]
+       jrc_dom_dupcheck files --reference PATH  --test [NAME=]PATH...
+                              [--review N] [--pairs]
+
+Arguments:
+       ids | files          the check
+       --reference          training data: a table (ids), or a folder, a
+                            single file or a .lst list (files)
+       --test [NAME=]PATH   a test set, repeatable; NAME defaults to the file
+                            or folder name
+       --column COL         ids: the identifier column (both tables)
+       --review N           rows listed per set in the report, default 10
+       --pairs              also write every matched pair to a CSV
+       -h| --help           Show this help message
+
+       A folder is searched recursively; names starting with '.' are
+       skipped. A .lst file lists one path per line; relative paths are read
+       from the .lst file's folder. Tables may be CSV, TSV or semicolon-
+       separated.
+
+Output:  A Markdown report, printed and written to the output folder
+         (JR_OUT_DIR, default ~/Downloads) as
+         <YYYYMMDD_HHMMSS>_jrc_dom_dupcheck.md; with --pairs also
+         <YYYYMMDD_HHMMSS>_jrc_dom_dupcheck_pairs.csv (test_set, kind,
+         case, match, similarity).
+
+Example:
+       jrc_dom_dupcheck ids --reference demo_train_ids.csv --test demo=demo_ecg_predictions.csv --column patient_id
+       jrc_dom_dupcheck files --reference data/train --test external=data/ext

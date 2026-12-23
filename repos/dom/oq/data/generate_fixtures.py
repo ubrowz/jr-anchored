@@ -225,7 +225,32 @@ def profile_status():
     write("dom_profile_status.csv", ["pid", "grp", "y"], rows)
 
 
+def dup_tables():
+    """ids: the prototype's test (train 1, 2, 3, 3; test 3.0, 4, 5, 5 -> 3 unique, 1 shared),
+    plus a second test table with no shared id and an empty id.
+    files: dup_files/train has a.bin 'abc', a_copy.bin 'abc', b.bin 'xyz', sub/c.bin 'same-c'
+    and a hidden .hidden 'abc' (skipped); dup_files/external has 'copy one.bin' and copy2.bin
+    'abc', new.bin 'new', deep/c again.bin 'same-c' (3 of 4 in the reference, 2 within);
+    dup_files/siteB has x.bin and y.bin, both new."""
+    write("dom_dup_train.csv", ["patient", "x"], [[i, 0] for i in ["1", "2", "3", "3"]])
+    write("dom_dup_test.csv", ["patient", "x"], [[i, 0] for i in ["3.0", "4", "5", "5"]])
+    write("dom_dup_clean.csv", ["patient", "x"], [[i, 0] for i in ["7", "8", "", "9"]])
+    tree = {
+        "train/a.bin": b"abc", "train/a_copy.bin": b"abc", "train/b.bin": b"xyz",
+        "train/sub/c.bin": b"same-c", "train/.hidden": b"abc",
+        "external/copy one.bin": b"abc", "external/copy2.bin": b"abc", "external/new.bin": b"new",
+        "external/deep/c again.bin": b"same-c",
+        "siteB/x.bin": b"fresh1", "siteB/y.bin": b"fresh2",
+    }
+    for rel, content in tree.items():
+        f = os.path.join(HERE, "dup_files", rel)
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, "wb") as fh:
+            fh.write(content)
+
+
 if __name__ == "__main__":
+    dup_tables()
     profile_status()
     profile_tables()
     shift_devices(); ranks(); few_and_paired(); clustered(); messy(); sim_sets(); verdicts()
