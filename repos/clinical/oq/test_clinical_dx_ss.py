@@ -50,6 +50,29 @@ N = max(n_pos/P, n_neg/(1-P)):
 Regression assertions (code review 2026-10):
 
   TC-CLIN-DXSS-015  Hypothesis, prevalence 0.30 (both arms bind) → joint power 0.662 < 0.80, warning + sqrt(power)
+
+Exact Clopper-Pearson method, --exact (script v1.2, operating-domain module):
+
+  TC-CLIN-DXSS-016  --exact, sens 0.95 vs goal 0.90, spec 0.97 vs goal 0.93,
+                    alpha 0.05 1-sided, power 0.80, prev 0.50
+                    -> n ref+ 203, n ref- 221, N total 442
+  TC-CLIN-DXSS-017  --exact with expected value 1 (no misses): spec 1.0 vs
+                    goal 0.90 -> n ref- 29 (0 misses in 29 proves >= 0.90)
+  TC-CLIN-DXSS-018  --exact high goal: sens 0.997 vs goal 0.99 -> n ref+ 913
+  TC-CLIN-DXSS-019  --exact sizes larger than the normal approximation near
+                    0.95 (203 vs 184 for TC-016's sensitivity arm)
+  TC-CLIN-DXSS-020  --exact with --method precision -> non-zero exit
+  TC-CLIN-DXSS-021  Expected value 1 without --exact -> non-zero exit
+
+Exact references: computed independently by the operating-domain prototype
+(NCA-Validation jr_domain/samplesize.py, pure-Python Clopper-Pearson by
+bisection on the binomial CDF, plan(limit, expected).n_planned):
+  plan(0.90, 0.95) = 203   plan(0.93, 0.97) = 221   plan(0.10, 0.0, "at_most") = 29
+  plan(0.99, 0.997) = 913
+A failure-rate claim <= 10% with 0 expected is the same as success >= 0.90
+with expected 1.0: 1 - 0.05^(1/n) <= 0.10 first holds at n = 29 (28.4 -> 29).
+Normal approximation for TC-019: (1.644854*0.3 + 0.8416212*sqrt(0.0475))^2
+/ 0.05^2 = 183.3 -> 184.
 """
 import sys
 
@@ -186,3 +209,56 @@ class TestClinicalDxSSJointPower:
         assert report_int(r, "N TOTAL") == 359, out
         assert "Joint power (BOTH goals met)   : 0.662" in out, out
         assert "--power 0.8944" in out, out
+
+
+EXACT = ["--method", "hypothesis", "--exact", "--alpha", "0.05", "--sides", "1",
+         "--power", "0.80"]
+
+
+class TestClinicalDxSSExact:
+
+    def test_tc_clin_dxss_016_exact_numeric(self):
+        r = run(SCRIPT, *EXACT, "--sens-expected", "0.95", "--sens-goal", "0.90",
+                "--spec-expected", "0.97", "--spec-goal", "0.93", "--prevalence", "0.50")
+        out = combined(r)
+        assert r.returncode == 0, out
+        assert "exact Clopper-Pearson" in out, out
+        assert report_int(r, "n reference +") == 203, out
+        assert report_int(r, "n reference -") == 221, out
+        assert report_int(r, "N TOTAL") == 442, out
+
+    def test_tc_clin_dxss_017_exact_expected_one(self):
+        r = run(SCRIPT, *EXACT, "--sens-expected", "0.90", "--sens-goal", "0.80",
+                "--spec-expected", "1", "--spec-goal", "0.90", "--prevalence", "0.50")
+        out = combined(r)
+        assert r.returncode == 0, out
+        assert report_int(r, "n reference -") == 29, out
+
+    def test_tc_clin_dxss_018_exact_high_goal(self):
+        r = run(SCRIPT, *EXACT, "--sens-expected", "0.997", "--sens-goal", "0.99",
+                "--spec-expected", "0.97", "--spec-goal", "0.93", "--prevalence", "0.50")
+        out = combined(r)
+        assert r.returncode == 0, out
+        assert report_int(r, "n reference +") == 913, out
+
+    def test_tc_clin_dxss_019_exact_exceeds_normal_near_095(self):
+        base = ["--sens-expected", "0.95", "--sens-goal", "0.90",
+                "--spec-expected", "0.97", "--spec-goal", "0.93",
+                "--alpha", "0.05", "--sides", "1", "--power", "0.80",
+                "--prevalence", "0.50"]
+        normal = run(SCRIPT, "--method", "hypothesis", *base)
+        exact = run(SCRIPT, "--method", "hypothesis", "--exact", *base)
+        assert report_int(normal, "n reference +") == 184, combined(normal)
+        assert report_int(exact, "n reference +") == 203, combined(exact)
+
+    def test_tc_clin_dxss_020_exact_rejected_with_precision(self):
+        r = run(SCRIPT, *PREC, "--exact")
+        assert r.returncode != 0
+        assert "--exact applies to --method hypothesis only" in combined(r)
+
+    def test_tc_clin_dxss_021_expected_one_requires_exact(self):
+        r = run(SCRIPT, "--method", "hypothesis", "--sens-expected", "0.90",
+                "--spec-expected", "1", "--sens-goal", "0.80",
+                "--spec-goal", "0.90", "--prevalence", "0.10")
+        assert r.returncode != 0
+        assert "--spec-expected must be strictly between 0 and 1" in combined(r)

@@ -6,14 +6,16 @@ Description: Sample size for a diagnostic accuracy study of a binary index
              scarcer. Sizes both arms and reports the total enrolment that
              satisfies both, optionally inflated for unevaluable subjects.
              Two methods: precision (target CI half-width) and hypothesis
-             (power against a performance goal). Prevalence-to-enrolment step
+             (power against a performance goal), the latter by normal
+             approximation or, with --exact, exact Clopper-Pearson.
+             Prevalence-to-enrolment step
              per Buderer (1996), Acad Emerg Med 3:895-900. Base R only.
 
 Usage: jrc_clinical_dx_ss --method <precision|hypothesis>
                           --sens-expected SE --spec-expected SP --prevalence P
                           [--halfwidth W] [--sens-goal G0] [--spec-goal G1]
                           [--power PW] [--alpha A] [--sides {1|2}]
-                          [--dropout d] [--sensitivity]
+                          [--dropout d] [--sensitivity] [--exact]
 
 Arguments:
        --method         precision   size for a target CI half-width on
@@ -35,8 +37,17 @@ Arguments:
                         A CI half-width is always two-sided regardless.
        --dropout        expected fraction unevaluable; adds the enrolled N line
        --sensitivity    print an N-vs-prevalence scenario table (P x 0.5 ... 2)
+       --exact          --method hypothesis only: size each arm with the exact
+                        one-sided Clopper-Pearson rule (success when the exact
+                        lower bound is >= the goal) instead of the normal
+                        approximation. Exact power is saw-toothed in n, so each
+                        arm is the first n from which power stays >= --power
+                        for the next max(10, n/10) sizes. Allows an expected
+                        value of 1 (no misses expected). Recommended near
+                        0.95+, where the normal approximation sizes too small.
        -h| --help       Show this help message
 
 Example:
        jrc_clinical_dx_ss --method precision --sens-expected 0.90 --spec-expected 0.95 --halfwidth 0.05 --prevalence 0.10
        jrc_clinical_dx_ss --method hypothesis --sens-expected 0.90 --spec-expected 0.95 --sens-goal 0.80 --spec-goal 0.90 --power 0.80 --alpha 0.025 --sides 1 --prevalence 0.10
+       jrc_clinical_dx_ss --method hypothesis --exact --sens-expected 0.95 --spec-expected 0.97 --sens-goal 0.90 --spec-goal 0.93 --alpha 0.05 --sides 1 --prevalence 0.50

@@ -4,7 +4,7 @@
 #                 --sens-expected SE --spec-expected SP --prevalence P
 #                 [--halfwidth W] [--sens-goal G0] [--spec-goal G1]
 #                 [--power PW] [--alpha A] [--sides {1|2}]
-#                 [--dropout d] [--sensitivity]
+#                 [--dropout d] [--sensitivity] [--exact]
 #
 # Sample size for a DIAGNOSTIC ACCURACY study of a binary index test against
 # a binary reference standard. Sensitivity is estimated only from
@@ -40,6 +40,14 @@
 # --dropout       expected fraction of subjects unevaluable (no valid
 #                 reference or index result), in [0, 0.9); returns enrolled N
 # --sensitivity   print an N-vs-prevalence scenario table (P x 0.5 ... 2.0)
+# --exact         --method hypothesis only. Size each arm with the exact
+#                 one-sided Clopper-Pearson rule instead of the normal
+#                 approximation: the study succeeds when the exact lower
+#                 bound (confidence 1 - alpha/sides) is >= the goal. Because
+#                 exact power is saw-toothed in n, the planned arm size is the
+#                 first n from which power stays >= --power for the next
+#                 max(10, floor(n/10)) sizes. Allows --sens-expected /
+#                 --spec-expected = 1 (no misses expected).
 #
 # Needs only base R — no external libraries required.
 #
@@ -53,6 +61,12 @@
 #     n_pos = (z_a*sqrt(G0(1-G0)) + z_b*sqrt(SE(1-SE)))^2 / (SE - G0)^2
 #     n_neg = (z_a*sqrt(G1(1-G1)) + z_b*sqrt(SP(1-SP)))^2 / (SP - G1)^2
 #
+#   hypothesis --exact (one-sided Clopper-Pearson), per arm, with a = alpha/sides:
+#     success at n  <=>  x successes with qbeta(a, x, n-x+1) >= goal
+#     power(n)      =  P(X >= x_min(n)), X ~ Binomial(n, expected)
+#     n             =  first n with power(m) >= --power for every m in
+#                      n .. n + max(10, floor(n/10))
+#
 #   Total enrolment satisfying BOTH arms at prevalence P:
 #     N = max( n_pos / P , n_neg / (1 - P) )
 #   which is Buderer's step of dividing each arm's requirement by the fraction
@@ -65,16 +79,18 @@
 #   Flahault A, Cadilhac M, Thomas G (2005), Sample size calculation should be
 #   performed for design accuracy in diagnostic test studies, J Clin Epidemiol
 #   58:859-862.
+#   Clopper CJ, Pearson ES (1934), The use of confidence or fiducial limits
+#   illustrated in the case of the binomial, Biometrika 26:404-413.
 #   FDA (2007), Statistical Guidance on Reporting Results from Studies
 #   Evaluating Diagnostic Tests, CDRH.
 #
-# Note: these are normal-approximation sizes. Near sens/spec of 0.95+, or for
+# Note: without --exact these are normal-approximation sizes. Near sens/spec of 0.95+, or for
 # small n, the Wald half-width understates the exact (Clopper-Pearson)
 # interval; confirm the final n against the exact interval actually planned
 # for the report — jrc_clinical_dx_accuracy --ci exact reports that interval.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -85,7 +101,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -99,7 +115,7 @@ usage <- paste(
   "                     --sens-expected SE --spec-expected SP --prevalence P",
   "                     [--halfwidth W] [--sens-goal G0] [--spec-goal G1]",
   "                     [--power PW] [--alpha A] [--sides {1|2}]",
-  "                     [--dropout d] [--sensitivity]",
+  "                     [--dropout d] [--sensitivity] [--exact]",
   "Example (precision):",
   "  jrc_clinical_dx_ss --method precision --sens-expected 0.90 \\",
   "                     --spec-expected 0.95 --halfwidth 0.05 --prevalence 0.10",
@@ -107,13 +123,17 @@ usage <- paste(
   "  jrc_clinical_dx_ss --method hypothesis --sens-expected 0.90 \\",
   "                     --spec-expected 0.95 --sens-goal 0.80 --spec-goal 0.90 \\",
   "                     --power 0.80 --alpha 0.025 --sides 1 --prevalence 0.10",
+  "Example (hypothesis, exact):",
+  "  jrc_clinical_dx_ss --method hypothesis --exact --sens-expected 0.95 \\",
+  "                     --spec-expected 0.97 --sens-goal 0.90 --spec-goal 0.93 \\",
+  "                     --alpha 0.05 --sides 1 --prevalence 0.50",
   sep = "\n"
 )
 
 method <- NULL; sens_exp <- NA; spec_exp <- NA; prevalence <- NA
 halfwidth <- NA; sens_goal <- NA; spec_goal <- NA
 power <- 0.80; alpha <- 0.05; sides <- NA; dropout <- 0
-sensitivity <- FALSE
+sensitivity <- FALSE; exact <- FALSE
 
 num_flag <- function(raw, flag) {
   v <- suppressWarnings(as.numeric(raw))
@@ -148,6 +168,8 @@ while (i <= length(args)) {
     dropout <- num_flag(args[i + 1], a); i <- i + 2
   } else if (a == "--sensitivity") {
     sensitivity <- TRUE; i <- i + 1
+  } else if (a == "--exact") {
+    exact <- TRUE; i <- i + 1
   } else {
     stop(paste0("Unknown argument: ", a, "\n", usage))
   }
@@ -164,11 +186,26 @@ if (is.null(method) || !(method %in% methods)) {
 if (is.na(sides)) sides <- if (method == "precision") 2 else 1
 if (!(sides %in% c(1, 2))) stop("--sides must be 1 or 2.")
 
-if (is.na(sens_exp) || sens_exp <= 0 || sens_exp >= 1) {
-  stop("--sens-expected must be strictly between 0 and 1 (e.g. 0.90).")
+if (exact && method != "hypothesis") {
+  stop("--exact applies to --method hypothesis only.")
 }
-if (is.na(spec_exp) || spec_exp <= 0 || spec_exp >= 1) {
-  stop("--spec-expected must be strictly between 0 and 1 (e.g. 0.95).")
+
+# An expected rate of 1 (no misses) is valid for the exact rule only; the
+# normal approximation has zero variance there.
+if (exact) {
+  if (is.na(sens_exp) || sens_exp <= 0 || sens_exp > 1) {
+    stop("--sens-expected must be in (0, 1] with --exact (e.g. 0.95).")
+  }
+  if (is.na(spec_exp) || spec_exp <= 0 || spec_exp > 1) {
+    stop("--spec-expected must be in (0, 1] with --exact (e.g. 0.97).")
+  }
+} else {
+  if (is.na(sens_exp) || sens_exp <= 0 || sens_exp >= 1) {
+    stop("--sens-expected must be strictly between 0 and 1 (e.g. 0.90).")
+  }
+  if (is.na(spec_exp) || spec_exp <= 0 || spec_exp >= 1) {
+    stop("--spec-expected must be strictly between 0 and 1 (e.g. 0.95).")
+  }
 }
 if (is.na(prevalence) || prevalence <= 0 || prevalence >= 1) {
   stop("--prevalence must be strictly between 0 and 1 (e.g. 0.10).")
@@ -206,6 +243,52 @@ if (method == "precision") {
 # Sample size core
 # ---------------------------------------------------------------------------
 
+# Exact one-sided Clopper-Pearson (--exact). A study of n arm subjects
+# succeeds when the lower bound at level a = alpha/sides is >= the goal.
+EXACT_N_MAX <- 100000
+
+# Smallest number of successes out of n that proves the goal (NA if none).
+exact_x_min <- function(n, goal) {
+  a <- alpha / sides
+  lb <- function(x) qbeta(a, x, n - x + 1)
+  if (lb(n) < goal) return(NA_integer_)
+  lo <- 1; hi <- n                 # lower bound is increasing in x
+  while (lo < hi) {
+    mid <- (lo + hi) %/% 2
+    if (lb(mid) >= goal) hi <- mid else lo <- mid + 1
+  }
+  lo
+}
+
+# Exact power: probability of proving the goal when the true rate is e.
+exact_power <- function(n, goal, e) {
+  n <- floor(n)
+  if (n < 1) return(0)
+  xm <- exact_x_min(n, goal)
+  if (is.na(xm)) 0 else pbinom(xm - 1, n, e, lower.tail = FALSE)
+}
+
+# First n from which power stays >= target for the next max(10, floor(n/10))
+# sizes (power is saw-toothed in n, so the first crossing is not enough).
+exact_arm_n <- function(goal, e) {
+  cache <- numeric(0)
+  pw <- function(m) {
+    if (m > length(cache) || is.na(cache[m])) cache[m] <<- exact_power(m, goal, e)
+    cache[m]
+  }
+  n <- 1
+  while (n <= EXACT_N_MAX) {
+    if (pw(n) >= power) {
+      w <- max(10, n %/% 10)
+      ok <- TRUE
+      for (m in (n + 1):(n + w)) if (pw(m) < power) { ok <- FALSE; break }
+      if (ok) return(n)
+    }
+    n <- n + 1
+  }
+  stop(sprintf("--exact: no arm size up to %d reaches power %g.", EXACT_N_MAX, power))
+}
+
 # Reference-positive subjects needed to characterise sensitivity, and
 # reference-negative subjects needed to characterise specificity. Both are
 # arm sizes — they do not yet account for prevalence.
@@ -214,6 +297,9 @@ arm_n <- function() {
     z <- qnorm(1 - alpha / 2)      # a CI half-width is always two-sided
     c(pos = z^2 * sens_exp * (1 - sens_exp) / halfwidth^2,
       neg = z^2 * spec_exp * (1 - spec_exp) / halfwidth^2)
+  } else if (exact) {
+    c(pos = exact_arm_n(sens_goal, sens_exp),
+      neg = exact_arm_n(spec_goal, spec_exp))
   } else {
     z_a <- qnorm(1 - alpha / sides)
     z_b <- qnorm(power)
@@ -224,15 +310,17 @@ arm_n <- function() {
   }
 }
 
+# Arm sizes do not depend on prevalence: compute once (the exact search is
+# not free, and the --sensitivity table reuses them).
+a_raw   <- arm_n()
+
 # Total enrolment at prevalence p that satisfies BOTH arms.
 total_n <- function(p) {
-  a <- arm_n()
-  ceiling(max(a["pos"] / p, a["neg"] / (1 - p)))
+  ceiling(max(a_raw["pos"] / p, a_raw["neg"] / (1 - p)))
 }
 
 enrolled <- function(n) ceiling(n / (1 - dropout))
 
-a_raw   <- arm_n()
 n_pos   <- ceiling(a_raw["pos"])
 n_neg   <- ceiling(a_raw["neg"])
 n_total <- total_n(prevalence)
@@ -251,6 +339,7 @@ exp_neg <- n_total * (1 - prevalence)
 
 method_label <- c(precision  = "precision (target CI half-width)",
                   hypothesis = "hypothesis (vs performance goal)")[method]
+if (exact) method_label <- "hypothesis (vs performance goal), exact Clopper-Pearson"
 
 jr_say(" ")
 jr_say("✅ Clinical sample size — diagnostic accuracy study")
@@ -311,16 +400,26 @@ if (method == "precision") {
   jr_say("   understates the exact interval; confirm the planned n against")
   jr_say("   the exact CI you will report (dx_accuracy --ci exact).")
 } else {
-  jr_say("   Method: one-sample binomial test against a performance goal")
-  jr_say("   (normal approximation) per arm, converted to enrolment by")
-  jr_say("   prevalence — Buderer (1996), Acad Emerg Med 3:895-900.")
+  if (exact) {
+    jr_say("   Method: exact one-sided Clopper-Pearson lower bound against a")
+    jr_say("   performance goal per arm (Clopper & Pearson 1934). Exact power")
+    jr_say("   is saw-toothed in n: each arm is the first n from which power")
+    jr_say("   stays at target for the next max(10, n/10) sizes. Converted to")
+    jr_say("   enrolment by prevalence — Buderer (1996).")
+  } else {
+    jr_say("   Method: one-sample binomial test against a performance goal")
+    jr_say("   (normal approximation) per arm, converted to enrolment by")
+    jr_say("   prevalence — Buderer (1996), Acad Emerg Med 3:895-900.")
+  }
   # Co-primary goals (code review 2026-10, CLN-01): each arm is sized at
   # --power, but a study that needs BOTH goals met succeeds with the product
   # of the arm powers (independent arms: different subjects).
-  arm_power <- function(n, g, e) {
-    z_a <- qnorm(1 - alpha / sides)
-    pnorm((abs(e - g) * sqrt(n) - z_a * sqrt(g * (1 - g))) / sqrt(e * (1 - e)))
-  }
+  # Exact: power at the whole number of subjects the expected split yields.
+  arm_power <- if (exact) function(n, g, e) exact_power(n, g, e) else
+    function(n, g, e) {
+      z_a <- qnorm(1 - alpha / sides)
+      pnorm((abs(e - g) * sqrt(n) - z_a * sqrt(g * (1 - g))) / sqrt(e * (1 - e)))
+    }
   pw_sens  <- arm_power(exp_pos, sens_goal, sens_exp)
   pw_spec  <- arm_power(exp_neg, spec_goal, spec_exp)
   pw_joint <- pw_sens * pw_spec
