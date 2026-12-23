@@ -12,6 +12,60 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Added
+
+- **AI Validation module (operating domain)**: five base-R scripts in
+  `repos/dom/` for validating an AI component of a medical device for the
+  domain where it will be used, following the JR Anchored Operating-domain
+  guideline (four stages: domain scan, validation plan, data, validation and
+  report). Each writes a Markdown report to the output folder. The input is
+  a wide table with one row per case, a documented exception to the id,value
+  convention.
+
+  - `jrc_dom_profile` (stages 1 and 3): records, patients and positives per
+    level of each domain dimension; dimensions that coincide; nested levels
+    and clean contrasts; missing and rare values; unrecorded dimensions;
+    Cramer's V. With a claim, each level is marked enough / underpowered /
+    cannot prove (planned size and zero-miss floor).
+  - `jrc_dom_threshold` (stage 2): a decision threshold certified on
+    calibration data by the exact one-sided Clopper-Pearson rule, so that the
+    claimed sensitivity or specificity holds on new cases from the same
+    domain; patient counting; stability range by patient resampling.
+  - `jrc_dom_dupcheck` (stage 3): shared patient identifiers (`ids`) and
+    byte-identical files with duplicates within each test set (`files`,
+    SHA-256). The prototype's image, signal and vector similarity checks are
+    not in this version.
+  - `jrc_dom_subgroups` (stage 4): the frozen threshold judged per subgroup
+    (met / not met / not shown / too few) with exact bounds and a
+    patient-cluster bootstrap bound; flags a threshold that no longer fits.
+  - `jrc_dom_check` (stage 4): does a run-time check refuse the cases on
+    which the model is wrong? Names silent failures, checks that refuse the
+    errors, refuse for nothing, or pass the wrong cases.
+
+  Stage templates (domain scan, validation plan, validation report) in
+  `repos/dom/templates/`; demo data with planted problems in
+  `repos/dom/sample_data/`. OQ: 104 test cases (`admin_dom_oq`); every
+  script is also compared line for line with an independent implementation
+  (the Python prototype, kept in `repos/dom/oq/reference/`), apart from three
+  documented deviations. JR-VP-DOM-001, JR-VR-DOM-001 and user manual
+  JR-UM-DOM-001.
+
+- **GUI: 🤖 AI Validation page.** A guided workflow through the four stages
+  and an expert view, with column pick-lists, row filters, the certified
+  threshold carried into stage 4, the command line of every run and the
+  Markdown report for download. It runs the validated scripts through jrrun
+  and computes nothing itself. The Scripts menu item gets a 📜 icon.
+
+- **`jrc_clinical_dx_ss --exact` (v1.1 → v1.2).** Opt-in exact one-sided
+  Clopper-Pearson sizing for `--method hypothesis`: each arm is the first n
+  from which exact power stays at target for the next max(10, n/10) sizes.
+  Near 0.95 the normal approximation sizes too small (184 against an exact
+  203 for sensitivity 0.90 expecting 0.95). An expected value of 1 is allowed
+  with `--exact`. Without the flag nothing changes. TC-CLIN-DXSS-016..021
+  appended; JR-VP/VR-CLIN-001 advance to Rev 7.
+
+  OQ: 865 → 977 test cases (dom +104, clinical +6, core +2), 69 → 74 scripts.
+
 ### Fixed
 
 - **`jrc_ss_discrete_ci` overstated the proportion achieved (v2.0 → v2.1).
