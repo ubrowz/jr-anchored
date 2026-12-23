@@ -22,3 +22,14 @@ code on the same input as the R script and compares the results.
   `None`, as a percentage). `jrc_dom_check` prints "–" there instead.
   TC-DOM-CHK-010 tests the R behaviour on its own, and confirms the reference
   still fails on that input, so the deviation stays visible.
+
+## Deliberate deviation
+
+- Profile claim status: the prototype marks "minimum only" from
+  `samplesize.plan(...).n_minimum`, which is not monotone in n (claim 0.90
+  expecting 0.95: proved at 89-90, not at 91-102 or 110-115, steadily from
+  116). `jrc_dom_profile` marks **enough / underpowered / cannot prove**
+  against the planned size and the monotone zero-miss floor (decided
+  2026-12-23). Parity tests leave out the claim sentences, the size findings
+  and the status column (`same_report(..., claim_status_deviates=True)`);
+  TC-DOM-PRO-023/024 test the new rule on its own.

@@ -5,7 +5,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
 
   TC-DOM-PRO-001  Demo data, 5 dimensions, claim >= 0.90 expecting 0.95 ->
                   exit 0, report written as <YYYYMMDD_HHMMSS>_jrc_dom_profile.md;
-                  equals the independent reference (prototype, Python)
+                  equals the independent reference (prototype, Python) except
+                  the claim status, which deviates by decision (TC-023)
   TC-DOM-PRO-002  Planted coincidence in the demo: cart model C only at site 3
                   -> "cart_model 'C' and site '3' almost coincide (100% and
                   100% overlap, 400 records)"
@@ -18,8 +19,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   reference
   TC-DOM-PRO-006  Bands age=population:50,70 -> <50, 50 to <70, >=70 in
                   order, summing to all records
-  TC-DOM-PRO-007  Claim status: every device level too few; plan sizes 89 /
-                  203 equal the reference sample-size plan
+  TC-DOM-PRO-007  Claim status: every device level "cannot prove"; floor 29
+                  and planned 203 equal the reference sample-size functions
   TC-DOM-PRO-008  Missing device value -> "(missing)" level of 1; rare site
                   '9' flagged; unrecorded dimensions listed (operator yes,
                   device no); equals reference
@@ -41,6 +42,20 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-PRO-020  Expected rate not better than the limit -> non-zero exit
   TC-DOM-PRO-021  File not found -> non-zero exit
   TC-DOM-PRO-022  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+  TC-DOM-PRO-023  Claim-status boundaries (claim >= 0.90 expecting 0.95):
+                  28 cannot prove, 29 underpowered, 95 underpowered, 202
+                  underpowered, 203 enough
+  TC-DOM-PRO-024  Failure-rate claim <= 0.05 expecting 0.01 -> floor 59
+                  (0 failures in 59 proves <= 0.05), planned size from the
+                  reference plan
+
+Claim status (deviation from the prototype, decided 2026-12-23): the
+prototype's "minimum only" used samplesize.plan n_minimum (89 for 0.90 /
+0.95), which is not monotone: with exactly the expected 5 % misses, rounded,
+0.90 is proved at n = 89-90 but not at 91-102, 110-115. The script uses the
+zero-miss floor (29 = first n with 0.05^(1/n) >= 0.90, the exact lower
+bound at n / n; ln 0.05 / ln 0.90 = 28.4 -> 29), the
+"too few (< 29)" of jrc_dom_subgroups.
 
 Numeric references: the reference implementation (counts, confounding
 shares, plan sizes by bisection-based Clopper-Pearson); TC-011 recomputes
@@ -91,7 +106,7 @@ class TestDomProfile:
         r = run(SCRIPT, *args)
         assert r.returncode == 0, combined(r)
         assert re.search(r"\d{8}_\d{6}_jrc_dom_profile\.md$", report_path(r))
-        same_report(r, "profiler", *args)
+        same_report(r, "profiler", *args, claim_status_deviates=True)
 
     def test_tc_dom_pro_002_demo_planted_coincidence(self):
         f = findings(report_text(run(SCRIPT, *demo_args())))
@@ -126,13 +141,13 @@ class TestDomProfile:
         assert sum(int(r[1]) for r in lv.values()) == 370
 
     def test_tc_dom_pro_007_claim_status(self):
-        plan = reference_module("samplesize").plan(0.90, 0.95, "at_least")
-        assert (plan.n_minimum, plan.n_planned) == (89, 203)
+        assert reference_module("samplesize").plan(0.90, 0.95, "at_least").n_planned == 203
+        assert reference_module("metrics").zero_miss_minimum(0.90) == 29
         md = report_text(run(SCRIPT, *coin_args("dom_profile_coincide.csv", "--claim-at-least", "0.90",
                                                 "--expected", "0.95")))
-        assert "A subgroup needs at least 89 positive patients to prove it at all, and 203 for 80% probability of success." in md
-        assert all(r[-1] == "too few" for r in level_rows(md, "device").values())
-        assert "'device': too few positive patients for a separate claim in" in findings(md)
+        assert "A subgroup needs at least 29 positive patients to prove it at all, and 203 for 80% probability of success." in md
+        assert all(r[-1] == "cannot prove" for r in level_rows(md, "device").values())
+        assert "'device': the claim cannot be proved in" in findings(md)
 
     def test_tc_dom_pro_008_missing_rare_unrecorded(self):
         args = coin_args("dom_profile_quirks.csv")
@@ -153,7 +168,7 @@ class TestDomProfile:
         md = report_text(r)
         assert "| Positive class | 'scp_codes' contains \"'AFIB'\" |" in md
         assert "| Op. 1 |" in md and "| E6 |" in md and "| (missing) |" in md
-        same_report(r, "profiler", *args)
+        same_report(r, "profiler", *args, claim_status_deviates=True)
 
     def test_tc_dom_pro_010_many_levels(self):
         args = [data("dom_profile_many.csv"), "--dim", "reader=operator", "--dim", "site=setting"]
@@ -238,3 +253,27 @@ class TestDomProfile:
         r = run_direct_rscript("repos/dom/R/jrc_dom_profile.R", *coin_args())
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
+
+    def test_tc_dom_pro_023_claim_status_boundaries(self):
+        r = run(SCRIPT, data("dom_profile_status.csv"), "--patient", "pid", "--label", "y",
+                "--positive", "1", "--dim", "grp=population",
+                "--claim-at-least", "0.90", "--expected", "0.95")
+        md = report_text(r)
+        status = {k: v[-1] for k, v in level_rows(md, "grp").items()}
+        assert status == {"g28": "cannot prove", "g29": "underpowered", "g95": "underpowered",
+                          "g202": "underpowered", "g203": "enough"}, status
+        f = findings(md)
+        assert "'grp': the claim cannot be proved in g28 (28), not even with no misses" in f, f
+        # text levels sort as text (band order), so g202 precedes g29
+        assert "'grp': fewer positive patients than planned in g202 (202), g29 (29), g95 (95)" in f, f
+
+    def test_tc_dom_pro_024_failure_rate_claim_floor(self):
+        planned = reference_module("samplesize").plan(0.05, 0.01, "at_most").n_planned
+        md = report_text(run(SCRIPT, data("dom_profile_status.csv"), "--patient", "pid", "--label", "y",
+                             "--positive", "1", "--dim", "grp=population",
+                             "--claim-at-most", "0.05", "--expected", "0.01"))
+        assert f"A subgroup needs at least 59 positive patients to prove it at all, and {planned} for 80% probability of success." in md, md
+        status = {k: v[-1] for k, v in level_rows(md, "grp").items()}
+        expect = {f"g{n}": ("enough" if n >= planned else "underpowered" if n >= 59 else "cannot prove")
+                  for n in (28, 29, 95, 202, 203)}
+        assert status == expect, (status, expect)

@@ -215,7 +215,18 @@ def profile_tables():
           rows, delimiter=";")
 
 
+def profile_status():
+    """Claim-status boundaries: one record per patient, all positive; groups with 28, 29,
+    95, 202 and 203 positive patients (claim >= 0.90 expecting 0.95: floor 29, planned 203;
+    95 is where the prototype's "minimum only" fails at the expected performance)."""
+    rows = []
+    for size in (28, 29, 95, 202, 203):
+        rows += [[f"G{size}_{i}", f"g{size}", 1] for i in range(size)]
+    write("dom_profile_status.csv", ["pid", "grp", "y"], rows)
+
+
 if __name__ == "__main__":
+    profile_status()
     profile_tables()
     shift_devices(); ranks(); few_and_paired(); clustered(); messy(); sim_sets(); verdicts()
     check_sites(); check_verdicts(); check_clustered(); check_messy()

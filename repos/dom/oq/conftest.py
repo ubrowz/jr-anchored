@@ -199,10 +199,40 @@ def normalise(md):
     return "\n".join(keep)
 
 
-def same_report(result, tool, *args):
+CLAIM_STATUS_LINES = ("A subgroup needs at least", "Per level: **enough**",
+                      "### Too few positives for a subgroup claim")
+CLAIM_STATUS_TEXT = ("the claim cannot be proved in", "fewer positive patients than planned in",
+                     "too few positive patients for a separate claim in")
+
+
+def without_claim_status(md):
+    """Profile only: drop the parts that deviate from the reference by decision
+    (2026-12-23: zero-miss floor instead of the prototype's "minimum only"):
+    the claim sentences, the subgroup-size findings, the "Enough for the claim"
+    column, and finding numbers (which shift with the findings dropped)."""
+    out, drop_last = [], False
+    for line in md.splitlines():
+        if line.startswith(CLAIM_STATUS_LINES) or any(t in line for t in CLAIM_STATUS_TEXT):
+            continue
+        if line.startswith("| Level |"):
+            drop_last = line.rstrip().endswith("| Enough for the claim |")
+        elif not line.startswith("|"):
+            drop_last = False
+        if drop_last and line.startswith("|"):
+            line = "|".join(line.rstrip().split("|")[:-2]) + "|"
+        line = re.sub(r"^\d+\. ", "", line)
+        if out and not line.strip() and not out[-1].strip():
+            continue                     # collapse the blank lines a dropped block leaves
+        out.append(line)
+    return "\n".join(out)
+
+
+def same_report(result, tool, *args, claim_status_deviates=False):
     """Assert the R report equals the reference report on the same arguments."""
     r_md = normalise(report_text(result))
     py_md = normalise(run_reference(tool, *args))
+    if claim_status_deviates:
+        r_md, py_md = without_claim_status(r_md), without_claim_status(py_md)
     if r_md != py_md:
         import difflib
         diff = "\n".join(difflib.unified_diff(py_md.splitlines(), r_md.splitlines(),

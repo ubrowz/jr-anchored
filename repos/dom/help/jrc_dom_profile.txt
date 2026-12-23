@@ -6,8 +6,11 @@ Description: Metadata profiler (operating-domain guideline, stages 1 and 3).
              dimensions that coincide (a level >= 90 % inside one level of
              another, both ways: effects cannot be separated); levels nested
              in another dimension and the clean contrasts they give; with a
-             claim, whether each level has enough positive patients (exact
-             Clopper-Pearson sample-size rule, as jrc_clinical_dx_ss --exact);
+             claim, each level's positive patients marked enough (at least
+             the planned size), underpowered (provable, with less than the
+             planned probability) or cannot prove (below the zero-miss
+             floor), by the exact Clopper-Pearson rule of
+             jrc_clinical_dx_ss --exact;
              which of the seven dimensions have no column; Cramer's V between
              dimensions. Base R only.
 

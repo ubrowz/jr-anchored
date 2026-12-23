@@ -19,9 +19,13 @@
 #   - levels NESTED in one level of another dimension (>= 90 % one way only),
 #     and the CLEAN CONTRASTS they give (several levels sharing one level of
 #     the other dimension differ in this dimension only);
-#   - with a claim: each level marked enough / minimum only / too few
-#     positive patients (exact one-sided Clopper-Pearson sample-size rule, as
-#     jrc_clinical_dx_ss --exact);
+#   - with a claim: each level marked by its positive patients
+#       enough        >= the planned size (power, default 80 %)
+#       underpowered  >= the zero-miss floor: the claim can be proved, with
+#                     less than the planned probability
+#       cannot prove  < the floor: not even with no misses
+#     (exact one-sided Clopper-Pearson rule, as jrc_clinical_dx_ss --exact;
+#     the floor is the "too few (< n)" of jrc_dom_subgroups);
 #   - which of the seven dimensions have no column (not validatable);
 #   - Cramer's V between every pair of dimensions.
 #
@@ -42,7 +46,16 @@
 #                    (levels of B holding >= 60 % of all records are skipped)
 #   Cramer's V       sqrt(chi2 / (n (min(r, c) - 1))) on the A x B table
 #                    without missing values
-#   claim            n_minimum and n_planned as dom_plan (power default 0.8)
+#   claim            floor = fewest cases proving the claim with no misses
+#                    (failures); planned = dom_plan n_planned (power 0.8)
+#
+# Deviation from the prototype (jr_domain/profiler.py): the prototype marks
+# "minimum only" from samplesize.plan n_minimum, the first n at which the
+# rounded expected misses still prove the claim. That n is not monotone
+# (claim 0.90 expecting 0.95: proves at 89-90, fails at 91-102, proves at
+# 103-109, fails at 110-115, holds from 116), so a level labelled "minimum
+# only" could fail even at the expected performance. This script uses the
+# monotone zero-miss floor instead (decided 2026-12-23; TC-DOM-PRO-023/024).
 #
 # References:
 #   Cramer H (1946), Mathematical Methods of Statistics, Princeton, p. 282.
@@ -126,8 +139,14 @@ if (has_claim && is.null(label)) dom_stop("a claim needs --label")
 if (confidence < 0.5 || confidence >= 1) dom_stop("--confidence must be in [0.5, 1), e.g. 0.95.")
 if (power <= 0 || power >= 1) dom_stop("--power must be strictly between 0 and 1, e.g. 0.80.")
 need <- NULL
-if (!is.na(claim_least)) need <- dom_plan(claim_least, expected, "at_least", confidence, power)
-if (!is.na(claim_most)) need <- dom_plan(claim_most, expected, "at_most", confidence, power)
+if (!is.na(claim_least)) {
+  need <- dom_plan(claim_least, expected, "at_least", confidence, power)
+  need$floor <- dom_zero_miss_minimum(claim_least, confidence)
+}
+if (!is.na(claim_most)) {
+  need <- dom_plan(claim_most, expected, "at_most", confidence, power)
+  need$floor <- dom_zero_fail_minimum(claim_most, confidence)
+}
 
 rows <- dom_read_table(table_path)
 pos_set <- if (!is.null(positive)) dom_clean(strsplit(positive, ",", fixed = TRUE)[[1]]) else NULL
@@ -229,7 +248,7 @@ for (d in dims) {
       r$pos_patients <- if (!is.null(pid)) length(unique(pid[idx][pos[idx]])) else r$pos_records
       if (!is.null(need) && lv != "(missing)") {
         pp <- r$pos_patients
-        r$status <- if (pp >= need$n_planned) "enough" else if (pp >= need$n_minimum) "minimum only" else "too few"
+        r$status <- if (pp >= need$n_planned) "enough" else if (pp >= need$floor) "underpowered" else "cannot prove"
       }
     }
     tab[[length(tab) + 1]] <- r
@@ -244,12 +263,19 @@ for (d in dims) {
                        ". Check for coding errors before the analysis."))
   }
   if (!is.null(need) && !is.null(label)) {
-    few <- Filter(function(r) identical(r$status, "too few"), tab)
+    listed <- function(rs) {
+      shown <- paste(vapply(head(rs, 6), function(r) sprintf("%s (%d)", r$level, as.integer(r$pos_patients)), ""), collapse = ", ")
+      paste0(shown, if (length(rs) > 6) sprintf(" and %d more", length(rs) - 6) else "")
+    }
+    few <- Filter(function(r) identical(r$status, "cannot prove"), tab)
     if (length(few)) {
-      shown <- paste(vapply(head(few, 6), function(r) sprintf("%s (%d)", r$level, as.integer(r$pos_patients)), ""), collapse = ", ")
-      more <- if (length(few) > 6) sprintf(" and %d more", length(few) - 6) else ""
-      add("few", sprintf("'%s': too few positive patients for a separate claim in %s%s; each needs at least %d, planned %d.",
-                         d$name, shown, more, need$n_minimum, need$n_planned))
+      add("few", sprintf("'%s': the claim cannot be proved in %s, not even with no misses; a separate claim needs at least %d positive patients, planned %d.",
+                         d$name, listed(few), need$floor, need$n_planned))
+    }
+    under <- Filter(function(r) identical(r$status, "underpowered"), tab)
+    if (length(under)) {
+      add("few", sprintf("'%s': fewer positive patients than planned in %s; the claim can be proved there, but with less than %s probability (planned %d).",
+                         d$name, listed(under), dom_pct(need$power), need$n_planned))
     }
   }
 }
@@ -387,7 +413,9 @@ if (!is.null(need)) {
   L <- c(L, "", sprintf("Claim checked: rate %s %s, one-sided %s confidence; expected true rate %s.",
                         what, dom_g(need$limit), dom_pct(need$confidence), dom_g(need$expected)),
          sprintf("A subgroup needs at least %d positive patients to prove it at all, and %d for %s probability of success.",
-                 need$n_minimum, need$n_planned, dom_pct(need$power)))
+                 need$floor, need$n_planned, dom_pct(need$power)),
+         "",
+         "Per level: **enough** = at least the planned size; **underpowered** = can be proved, with less than the planned probability; **cannot prove** = below the floor, not even with no misses.")
 }
 L <- c(L, "", "## Findings")
 if (!length(findings)) L <- c(L, "", "No problems found in the metadata.")
