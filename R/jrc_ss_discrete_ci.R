@@ -21,7 +21,10 @@
 # The proportion is found in closed form using the quantile of the beta
 # distribution (exact Clopper-Pearson method):
 #
-#   proportion = 1 - qbeta(1 - confidence, f + 1, n - f)
+#   proportion = 1 - qbeta(confidence, f + 1, n - f)
+#
+# i.e. one minus the exact one-sided upper confidence bound on the failure
+# rate. For f = 0 this is (1 - confidence)^(1/n), the success-run result.
 #
 # Two tables are shown:
 #   Table 1: proportion achieved varying f from 0 to actual f (fixed n)
@@ -38,7 +41,7 @@
 #   (Exact binomial confidence interval — the standard for regulatory submissions.)
 #
 # Author: Joep Rous
-# Version: 2.0
+# Version: 2.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -49,7 +52,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "2.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "2.1"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -93,11 +96,16 @@ if (f == n) {
 # Proportion formula — exact binomial (Clopper-Pearson)
 # ---------------------------------------------------------------------------
 
-# Maximum proportion of the population demonstrating conformance at the given
-# confidence level, given n tested and f failures.
-# Consistent with jrc_ss_discrete (exact Clopper-Pearson method).
+# Proportion of the population demonstrated to conform at the given confidence,
+# given n tested and f failures: one minus the exact one-sided upper bound on
+# the failure rate. Consistent with jrc_ss_discrete and bin/jr_stats_helpers.R
+# (1 - qbeta(C, f + 1, n - f) >= p).
+#
+# v2.1 fix: v1.0-2.0 used qbeta(1 - confidence, ...), the LOWER bound on the
+# failure rate, which overstated the proportion achieved (n = 59, f = 0 at
+# C = 0.95 gave 0.9991 instead of 0.9500).
 binomial_proportion <- function(confidence, n, f) {
-  1 - qbeta(1 - confidence, f + 1, n - f)
+  1 - qbeta(confidence, f + 1, n - f)
 }
 
 # ---------------------------------------------------------------------------

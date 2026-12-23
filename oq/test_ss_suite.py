@@ -25,6 +25,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+import math
 import os
 from conftest import run, combined, extract_n_at_f, extract_float, extract_table_n, DATA_DIR
 
@@ -152,35 +153,69 @@ class TestSsDiscreteCi:
         assert "usage" in combined(r).lower()
 
     def test_tc_discici_005_proportion_n300_f0(self):
-        """TC-DISCICI-005: C=0.95, n=300, f=0 → proportion = 0.9998 ± 0.0001
-        Independent (Clopper-Pearson, f=0 closed form):
-          proportion = 1 - qbeta(0.05, 1, 300) = 1 - (1 - 0.95^{1/300}) = 0.99983
-        For f=0, qbeta(p, 1, n) = 1-(1-p)^{1/n} — no external package needed.
-        Consistency check: jrc_ss_discrete gives n=299 (exact minimum) for P=0.99 at C=0.95;
-        this TC confirms proportion = 0.9998 >> 0.99. ✓
+        """TC-DISCICI-005: C=0.95, n=300, f=0 → proportion = 0.9901 ± 0.0001
+        Independent (f=0 closed form, success-run): proportion = (1 - C)^(1/n)
+          = 0.05^(1/300) = 0.99006.
+        Consistency: jrc_ss_discrete gives n=299 for P=0.99 at C=0.95, so n=300
+        demonstrates just over 0.99.
+        Corrected 2026-12-23 (script v2.1): v2.0 reported 0.9998 (wrong tail of
+        qbeta) and this TC asserted that value.
         """
         r = run("jrc_ss_discrete_ci.R", "0.95", "300", "0")
         assert r.returncode == 0
         p = extract_float(r, "proportion achieved:")
-        print(f"  proportion achieved: extracted = {p}")
         assert p is not None, f"Could not extract proportion from output:\n{combined(r)}"
-        print(f"  proportion achieved: expected 0.9998 ± 0.0001, got {p}")
-        assert abs(p - 0.9998) <= 0.0001, f"Expected proportion ≈ 0.9998, got {p}"
+        ref = 0.05 ** (1 / 300)
+        print(f"  proportion achieved: expected {ref:.4f} ± 0.0001, got {p}")
+        assert abs(p - ref) <= 0.0001, f"Expected proportion ≈ {ref:.4f}, got {p}"
 
     def test_tc_discici_006_proportion_n22_f0(self):
-        """TC-DISCICI-006: C=0.95, n=22, f=0 → proportion = 0.9977 ± 0.0001
-        Independent (f=0 closed form):
-          proportion = 1 - (1 - 0.95^{1/22}) = 0.99767
-        Confirms n=22 does NOT achieve P=0.99 (0.9977 < 0.99), consistent with
-        jrc_ss_discrete requiring n=299 for P=0.99 at C=0.95.
+        """TC-DISCICI-006: C=0.95, n=22, f=0 → proportion = 0.8727 ± 0.0001
+        Independent (f=0 closed form): 0.05^(1/22) = 0.87269.
+        Corrected 2026-12-23 (script v2.1): v2.0 reported 0.9977.
         """
         r = run("jrc_ss_discrete_ci.R", "0.95", "22", "0")
         assert r.returncode == 0
         p = extract_float(r, "proportion achieved:")
-        print(f"  proportion achieved: extracted = {p}")
         assert p is not None, f"Could not extract proportion from output:\n{combined(r)}"
-        print(f"  proportion achieved: expected 0.9977 ± 0.0001, got {p}")
-        assert abs(p - 0.9977) <= 0.0001, f"Expected proportion ≈ 0.9977, got {p}"
+        ref = 0.05 ** (1 / 22)
+        print(f"  proportion achieved: expected {ref:.4f} ± 0.0001, got {p}")
+        assert abs(p - ref) <= 0.0001, f"Expected proportion ≈ {ref:.4f}, got {p}"
+
+    def test_tc_discici_007_round_trip_with_ss_discrete(self):
+        """TC-DISCICI-007: the n that jrc_ss_discrete recommends for P=0.95, C=0.95
+        (f=0: n=59) demonstrates at least 0.95, and n-1 = 58 does not.
+        Independent: 0.05^(1/59) = 0.95049 >= 0.95; 0.05^(1/58) = 0.94966 < 0.95.
+        """
+        n = extract_n_at_f(run("jrc_ss_discrete.R", "0.95", "0.95"), 0)
+        assert n == 59, n
+        p = extract_float(run("jrc_ss_discrete_ci.R", "0.95", str(n), "0"), "proportion achieved:")
+        p_less = extract_float(run("jrc_ss_discrete_ci.R", "0.95", str(n - 1), "0"), "proportion achieved:")
+        print(f"  n={n}: {p}; n={n - 1}: {p_less}")
+        assert p >= 0.95 and p_less < 0.95, (p, p_less)
+
+    def test_tc_discici_008_failures_exact_binomial(self):
+        """TC-DISCICI-008: f > 0 against an independent exact computation. The
+        proportion achieved p solves P(X <= f | n, 1 - p) = 1 - C (Clopper-Pearson
+        upper bound on the failure rate), found here by bisection on the binomial
+        CDF with the standard library: n=203, f=10 → 0.9179; n=125, f=2 → 0.9505;
+        n=30, f=1 → 0.8514 (C=0.95).
+        """
+        def cdf(f, n, q):
+            return sum(math.comb(n, i) * q ** i * (1 - q) ** (n - i) for i in range(f + 1))
+
+        def ref(c, n, f):
+            lo, hi = 0.0, 1.0                    # failure rate
+            for _ in range(100):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if cdf(f, n, mid) > 1 - c else (lo, mid)
+            return 1 - (lo + hi) / 2
+
+        for n, f in ((203, 10), (125, 2), (30, 1)):
+            p = extract_float(run("jrc_ss_discrete_ci.R", "0.95", str(n), str(f)), "proportion achieved:")
+            exp = ref(0.95, n, f)
+            print(f"  n={n} f={f}: expected {exp:.4f}, got {p}")
+            assert p is not None and abs(p - exp) <= 0.0001, (n, f, p, exp)
 
 
 # ===========================================================================

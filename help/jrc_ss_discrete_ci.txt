@@ -2,7 +2,9 @@
 Description: Computes the proportion of the population demonstrating conformance for a
              discrete (pass/fail) design verification test at a fixed confidence level,
              using the exact binomial method (Clopper-Pearson):
-             proportion = 1 - qbeta(1 - confidence, f + 1, n - f)
+             proportion = 1 - qbeta(confidence, f + 1, n - f)
+             (for f = 0: (1 - confidence)^(1/n)). Fixed in v2.1:
+             earlier versions overstated the proportion achieved.
 
 Usage: jrc_ss_discrete_ci "confidence" "n" "f"
 
