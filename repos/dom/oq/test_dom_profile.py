@@ -1,0 +1,240 @@
+"""
+OQ test suite — Operating-domain module: jrc_dom_profile
+
+Maps to validation plan JR-VP-DOM-001 as follows:
+
+  TC-DOM-PRO-001  Demo data, 5 dimensions, claim >= 0.90 expecting 0.95 ->
+                  exit 0, report written as <YYYYMMDD_HHMMSS>_jrc_dom_profile.md;
+                  equals the independent reference (prototype, Python)
+  TC-DOM-PRO-002  Planted coincidence in the demo: cart model C only at site 3
+                  -> "cart_model 'C' and site '3' almost coincide (100% and
+                  100% overlap, 400 records)"
+  TC-DOM-PRO-003  Counts (prototype fixture): 370 records, 185 patients, 37
+                  positive records, 37 positive patients; device A 100 / 50
+  TC-DOM-PRO-004  Device A / site 1 coincide, reported once; no clean
+                  contrast (B and C each at two sites)
+  TC-DOM-PRO-005  Nested levels: operators O1, O2 only on machine E6 -> clean
+                  contrast; none inside the catch-all level 'Other'; equals
+                  reference
+  TC-DOM-PRO-006  Bands age=population:50,70 -> <50, 50 to <70, >=70 in
+                  order, summing to all records
+  TC-DOM-PRO-007  Claim status: every device level too few; plan sizes 89 /
+                  203 equal the reference sample-size plan
+  TC-DOM-PRO-008  Missing device value -> "(missing)" level of 1; rare site
+                  '9' flagged; unrecorded dimensions listed (operator yes,
+                  device no); equals reference
+  TC-DOM-PRO-009  Semicolon table, header with spaces, 'nan' as missing,
+                  --positive-contains, --claim-at-most; equals reference
+  TC-DOM-PRO-010  30 levels -> 24 largest plus "(other, 6 levels)", finding;
+                  equals reference
+  TC-DOM-PRO-011  Cramer's V device x site equals an independent stdlib
+                  computation to 2 decimals
+  TC-DOM-PRO-012  Several records per patient -> counting finding (up to 2,
+                  median 2)
+  TC-DOM-PRO-013  No positive case for the given value -> finding
+  TC-DOM-PRO-014  No --dim -> non-zero exit
+  TC-DOM-PRO-015  Claim without --expected -> non-zero exit
+  TC-DOM-PRO-016  Claim without --label -> non-zero exit
+  TC-DOM-PRO-017  --label without --positive / --positive-contains -> non-zero
+  TC-DOM-PRO-018  Column not in table -> non-zero exit, columns listed
+  TC-DOM-PRO-019  --dim with an unknown dimension -> non-zero exit
+  TC-DOM-PRO-020  Expected rate not better than the limit -> non-zero exit
+  TC-DOM-PRO-021  File not found -> non-zero exit
+  TC-DOM-PRO-022  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+
+Numeric references: the reference implementation (counts, confounding
+shares, plan sizes by bisection-based Clopper-Pearson); TC-011 recomputes
+Cramer's V from the CSV with the standard library.
+"""
+import csv
+import math
+import re
+import sys
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+from conftest import (run, combined, data, report_path, report_text, same_report,
+                      reference_module, run_direct_rscript)
+
+SCRIPT = "jrc_dom_profile.R"
+
+
+def demo_args():
+    return [data("demo_ecg_predictions.csv"), "--patient", "patient_id", "--label", "af",
+            "--positive", "1", "--dim", "cart_model=device", "--dim", "site=setting",
+            "--dim", "age=population:50,70", "--dim", "sex=population", "--dim", "role",
+            "--claim-at-least", "0.90", "--expected", "0.95"]
+
+
+def coin_args(name="dom_profile_coincide.csv", *extra):
+    return [data(name), "--patient", "pid", "--label", "label", "--positive", "AF",
+            "--dim", "device=device", "--dim", "site=setting", "--dim", "age=population:50,70", *extra]
+
+
+def level_rows(md, dim):
+    per = md.split(f"### {dim}", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
+    rows = [[c.strip() for c in l.strip("|").split("|")] for l in per.splitlines() if l.startswith("| ")]
+    return {r[0]: r for r in rows[2:]}
+
+
+def findings(md):
+    return md.split("## Findings", 1)[1].split("\n## ", 1)[0]
+
+
+class TestDomProfile:
+
+    def test_tc_dom_pro_001_demo_equals_reference(self):
+        args = demo_args()
+        r = run(SCRIPT, *args)
+        assert r.returncode == 0, combined(r)
+        assert re.search(r"\d{8}_\d{6}_jrc_dom_profile\.md$", report_path(r))
+        same_report(r, "profiler", *args)
+
+    def test_tc_dom_pro_002_demo_planted_coincidence(self):
+        f = findings(report_text(run(SCRIPT, *demo_args())))
+        assert "cart_model 'C' and site '3' almost coincide (100% and 100% overlap, 400 records)." in f, f
+
+    def test_tc_dom_pro_003_counts(self):
+        md = report_text(run(SCRIPT, *coin_args()))
+        assert "| Records | 370 |" in md
+        assert "| Patients | 185 (records per patient: median 2, max 2) |" in md
+        assert "| Positive records | 37 (10.0%) |" in md
+        assert "| Positive patients | 37 |" in md
+        assert level_rows(md, "device")["A"][1:3] == ["100", "50"]
+
+    def test_tc_dom_pro_004_coincide_once_no_contrast(self):
+        f = findings(report_text(run(SCRIPT, *coin_args())))
+        co = [l for l in f.splitlines() if "almost coincide" in l]
+        assert len(co) == 1 and "device 'A'" in co[0] and "site '1'" in co[0], co
+        assert "### Clean contrasts" not in f
+
+    def test_tc_dom_pro_005_nested_contrast(self):
+        args = [data("dom_profile_nested.csv"), "--dim", "op=operator", "--dim", "machine=device"]
+        r = run(SCRIPT, *args)
+        f = findings(report_text(r))
+        assert "op 'O1', 'O2' both occur with machine 'E6'." in f, f
+        assert "machine 'S10', 'Other'" not in f and "with op 'Other'" not in f
+        same_report(r, "profiler", *args)
+
+    def test_tc_dom_pro_006_bands(self):
+        md = report_text(run(SCRIPT, *coin_args()))
+        lv = level_rows(md, "age")
+        assert list(lv) == ["<50", "50 to <70", ">=70"], list(lv)
+        assert sum(int(r[1]) for r in lv.values()) == 370
+
+    def test_tc_dom_pro_007_claim_status(self):
+        plan = reference_module("samplesize").plan(0.90, 0.95, "at_least")
+        assert (plan.n_minimum, plan.n_planned) == (89, 203)
+        md = report_text(run(SCRIPT, *coin_args("dom_profile_coincide.csv", "--claim-at-least", "0.90",
+                                                "--expected", "0.95")))
+        assert "A subgroup needs at least 89 positive patients to prove it at all, and 203 for 80% probability of success." in md
+        assert all(r[-1] == "too few" for r in level_rows(md, "device").values())
+        assert "'device': too few positive patients for a separate claim in" in findings(md)
+
+    def test_tc_dom_pro_008_missing_rare_unrecorded(self):
+        args = coin_args("dom_profile_quirks.csv")
+        r = run(SCRIPT, *args)
+        md = report_text(r)
+        assert level_rows(md, "device")["(missing)"][1] == "1"
+        f = findings(md)
+        assert "'site' has rare values: '9' (1 record)." in f, f
+        un = [l for l in f.splitlines() if "Not recorded, so not validatable" in l][0]
+        assert "3. Operator" in un and "1. Device" not in un
+        same_report(r, "profiler", *args)
+
+    def test_tc_dom_pro_009_semicolon_contains_claim_at_most(self):
+        args = [data("dom_profile_contains.csv"), "--patient", "Patient_num", "--label", "scp_codes",
+                "--positive-contains", "'AFIB'", "--dim", "Operator=operator", "--dim", "Machine=device",
+                "--claim-at-most", "0.10", "--expected", "0.03"]
+        r = run(SCRIPT, *args)
+        md = report_text(r)
+        assert "| Positive class | 'scp_codes' contains \"'AFIB'\" |" in md
+        assert "| Op. 1 |" in md and "| E6 |" in md and "| (missing) |" in md
+        same_report(r, "profiler", *args)
+
+    def test_tc_dom_pro_010_many_levels(self):
+        args = [data("dom_profile_many.csv"), "--dim", "reader=operator", "--dim", "site=setting"]
+        r = run(SCRIPT, *args)
+        md = report_text(r)
+        assert "'reader' has 30 levels; only the 24 largest are shown." in md
+        lv = level_rows(md, "reader")
+        assert len(lv) == 25 and "(other, 6 levels)" in lv
+        assert lv["(other, 6 levels)"][1] == "21"          # sizes 6 + 5 + ... + 1
+        same_report(r, "profiler", *args)
+
+    def test_tc_dom_pro_011_cramers_v(self):
+        md = report_text(run(SCRIPT, *coin_args()))
+        m = re.search(r"\| device \| site \| (\d\.\d\d) \|", md)
+        assert m, md
+        tab = {}
+        with open(data("dom_profile_coincide.csv")) as fh:
+            for row in csv.DictReader(fh):
+                tab.setdefault(row["device"], {}).setdefault(row["site"], 0)
+                tab[row["device"]][row["site"]] += 1
+        xs = list(tab); ys = sorted({y for c in tab.values() for y in c})
+        n = sum(sum(c.values()) for c in tab.values())
+        rs = {x: sum(tab[x].values()) for x in xs}
+        cs = {y: sum(tab[x].get(y, 0) for x in xs) for y in ys}
+        chi2 = sum((tab[x].get(y, 0) - rs[x] * cs[y] / n) ** 2 / (rs[x] * cs[y] / n) for x in xs for y in ys)
+        v = math.sqrt(chi2 / (n * (min(len(xs), len(ys)) - 1)))
+        assert m.group(1) == f"{v:.2f}", (m.group(1), v)
+
+    def test_tc_dom_pro_012_records_per_patient_finding(self):
+        f = findings(report_text(run(SCRIPT, *coin_args())))
+        assert "Patients have up to 2 records each (median 2). Count patients, not records" in f
+
+    def test_tc_dom_pro_013_no_positive_found(self):
+        r = run(SCRIPT, data("dom_profile_coincide.csv"), "--label", "label", "--positive", "XYZ",
+                "--dim", "device=device")
+        assert "No positive cases found in column 'label'." in report_text(r)
+
+    def test_tc_dom_pro_014_dim_required(self):
+        r = run(SCRIPT, data("dom_profile_coincide.csv"))
+        assert r.returncode != 0
+        assert "give at least one --dim" in combined(r)
+
+    def test_tc_dom_pro_015_claim_needs_expected(self):
+        r = run(SCRIPT, *coin_args("dom_profile_coincide.csv", "--claim-at-least", "0.9"))
+        assert r.returncode != 0
+        assert "a claim needs --expected" in combined(r)
+
+    def test_tc_dom_pro_016_claim_needs_label(self):
+        r = run(SCRIPT, data("dom_profile_coincide.csv"), "--dim", "device", "--claim-at-least", "0.9",
+                "--expected", "0.95")
+        assert r.returncode != 0
+        assert "a claim needs --label" in combined(r)
+
+    def test_tc_dom_pro_017_label_needs_positive(self):
+        r = run(SCRIPT, data("dom_profile_coincide.csv"), "--dim", "device", "--label", "label")
+        assert r.returncode != 0
+        assert "with --label, give --positive or --positive-contains" in combined(r)
+
+    def test_tc_dom_pro_018_column_not_found(self):
+        r = run(SCRIPT, data("dom_profile_coincide.csv"), "--dim", "scanner=device")
+        assert r.returncode != 0
+        assert "column(s) not found: scanner" in combined(r)
+        assert "available: age, device, label, pid, site" in combined(r)
+
+    def test_tc_dom_pro_019_unknown_dimension(self):
+        r = run(SCRIPT, data("dom_profile_coincide.csv"), "--dim", "device=hardware")
+        assert r.returncode != 0
+        assert "dimension must be one of" in combined(r)
+
+    def test_tc_dom_pro_020_expected_not_better_than_limit(self):
+        r = run(SCRIPT, *coin_args("dom_profile_coincide.csv", "--claim-at-least", "0.90",
+                                   "--expected", "0.85"))
+        assert r.returncode != 0
+        assert "the expected rate must be better than the limit" in combined(r)
+
+    def test_tc_dom_pro_021_file_not_found(self):
+        r = run(SCRIPT, data("dom_profile_coincide.csv").replace("coincide", "nope"), "--dim", "device")
+        assert r.returncode != 0
+        assert "not found" in combined(r)
+
+    def test_tc_dom_pro_022_direct_rscript_blocked_without_renv(self):
+        r = run_direct_rscript("repos/dom/R/jrc_dom_profile.R", *coin_args())
+        assert r.returncode != 0
+        assert "RENV_PATHS_ROOT" in combined(r)

@@ -1,0 +1,49 @@
+Description: Metadata profiler (operating-domain guideline, stages 1 and 3).
+             What does a data set cover, and what can it prove? Reads one row
+             per case (only the metadata, never the images or signals) and
+             reports per domain dimension: records, patients and positives per
+             level; missing and rare values (likely coding errors);
+             dimensions that coincide (a level >= 90 % inside one level of
+             another, both ways: effects cannot be separated); levels nested
+             in another dimension and the clean contrasts they give; with a
+             claim, whether each level has enough positive patients (exact
+             Clopper-Pearson sample-size rule, as jrc_clinical_dx_ss --exact);
+             which of the seven dimensions have no column; Cramer's V between
+             dimensions. Base R only.
+
+Usage: jrc_dom_profile <table.csv> --dim COLUMN[=DIMENSION][:EDGES]...
+                       [--patient COL]
+                       [--label COL (--positive V[,V] | --positive-contains TEXT)]
+                       [(--claim-at-least L | --claim-at-most L) --expected E]
+                       [--confidence C] [--power P]
+
+Arguments:
+       table.csv              one row per case (CSV, TSV or semicolon-
+                              separated); wide table, a documented exception
+                              to the id,value convention
+       --dim COL[=DIM][:E]    a domain column (repeatable, at least one). DIM
+                              is one of device, protocol, operator,
+                              population, setting, reference, user. E are band
+                              edges for a numeric column: age=population:50,70
+                              gives <50, 50 to <70, >=70
+       --patient COL          the independent unit; without it every row
+                              counts as independent, which is rarely true
+       --label COL            the reference label
+       --positive V[,V]       label values that count as positive (exact)
+       --positive-contains T  a label is positive if it contains this text
+       --claim-at-least L     claim to check, e.g. sensitivity >= 0.90
+       --claim-at-most L      claim to check, e.g. failure rate <= 0.10
+       --expected E           the expected true rate (needed with a claim)
+       --confidence C         one-sided confidence, default 0.95
+       --power P              probability of success for the planned size,
+                              default 0.80
+       -h| --help             Show this help message
+
+Output:  A Markdown report, printed and written to the output folder
+         (JR_OUT_DIR, default ~/Downloads) as
+         <YYYYMMDD_HHMMSS>_jrc_dom_profile.md. The report holds counts only.
+         It finds patterns in the metadata; whether they matter for the
+         intended use is the stage 1 judgement.
+
+Example:
+       jrc_dom_profile demo_ecg_predictions.csv --patient patient_id --label af --positive 1 --dim cart_model=device --dim site=setting --dim age=population:50,70 --dim sex=population --claim-at-least 0.90 --expected 0.95

@@ -198,6 +198,56 @@ dom_zero_fail_minimum <- function(limit, confidence = 0.95) {
   n
 }
 
+# Probability that n cases prove failure rate <= limit when the true failure
+# rate is `expected` (prototype chance_of_success).
+dom_chance_of_success <- function(n, limit, expected, confidence = 0.95) {
+  f <- dom_max_failures(n, limit, confidence)
+  if (f < 0) 0 else stats::pbinom(f, n, expected)
+}
+
+# Sample size to prove a limit (prototype samplesize.plan; the same rule as
+# jrc_clinical_dx_ss --exact). kind "at_least": a success rate >= limit;
+# "at_most": a failure rate <= limit. `expected` on the same scale as limit.
+#   n_minimum  smallest n that proves the limit if the observed failures equal
+#              round(expected failures * n) (round half to even, as Python)
+#   n_planned  first n from which the chance of success stays >= power for
+#              the next max(10, n %/% 10) sizes
+dom_plan <- function(limit, expected, kind = "at_most", confidence = 0.95,
+                     power = 0.8, n_max = 100000) {
+  lim_f <- if (kind == "at_least") 1 - limit else limit
+  exp_f <- if (kind == "at_least") 1 - expected else expected
+  if (!(lim_f > 0 && lim_f < 1)) dom_stop("the limit must be strictly between 0 and 1")
+  if (!(exp_f >= 0 && exp_f < lim_f)) {
+    dom_stop("the expected rate must be better than the limit, otherwise no sample size proves it")
+  }
+  n_min <- NA; f_min <- NA
+  for (n in 1:n_max) {
+    f <- round(exp_f * n)
+    if (dom_upper_bound(f, n, confidence) <= lim_f) { n_min <- n; f_min <- f; break }
+  }
+  if (is.na(n_min)) dom_stop(sprintf("no n up to %d proves this limit", n_max))
+  cache <- numeric(0)
+  cs <- function(m) {
+    if (m > length(cache) || is.na(cache[m])) cache[m] <<- dom_chance_of_success(m, lim_f, exp_f, confidence)
+    cache[m]
+  }
+  n_plan <- NA
+  n <- n_min
+  while (n <= n_max) {
+    if (cs(n) >= power) {
+      w <- max(10, n %/% 10)
+      ok <- TRUE
+      for (m in (n + 1):(n + w)) if (cs(m) < power) { ok <- FALSE; break }
+      if (ok) { n_plan <- n; break }
+    }
+    n <- n + 1
+  }
+  if (is.na(n_plan)) dom_stop(sprintf("no n up to %d reaches power %g", n_max, power))
+  list(kind = kind, limit = limit, expected = expected, confidence = confidence, power = power,
+       n_minimum = n_min, failures_at_minimum = f_min, n_planned = n_plan,
+       failures_allowed = dom_max_failures(n_plan, lim_f, confidence))
+}
+
 # Normal-approximation cases needed (a hint only).
 dom_approx_needed <- function(limit, expected, confidence = 0.95, power = 0.8) {
   za <- stats::qnorm(confidence); zb <- stats::qnorm(power)

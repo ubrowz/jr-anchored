@@ -174,7 +174,49 @@ def check_messy():
     write("dom_check_messy.csv", ["patient", "correct", "distance"], rows, delimiter=";")
 
 
+def profile_tables():
+    """dom_profile_coincide: the prototype's profiler test table. Device A only at site 1 and
+    site 1 only device A (coincide); B and C at sites 2 and 3 (no contrast); two records per
+    patient; one record in ten positive (AF); age 30..89.
+    dom_profile_quirks: the same with device missing on row 0 and a rare site '9' on row 1.
+    dom_profile_nested: operators O1, O2 only on machine E6 (a clean contrast), O3 only on
+    Aloka; 'Other' operators on machines S10 and Other (no contrast in a catch-all level).
+    dom_profile_many: a 'reader' column with 30 levels (sizes 30 down to 1).
+    dom_profile_contains: semicolon-separated, header with spaces, PTB-XL-style label
+    "{'AFIB': 100.0}" for --positive-contains, values 'nan' read as missing."""
+    spec = [(100, "A", "1"), (80, "B", "2"), (70, "C", "2"), (60, "B", "3"), (60, "C", "3")]
+    rows = []
+    for count, dev, site in spec:
+        for _ in range(count):
+            i = len(rows)
+            rows.append([dev, site, str(i // 2), "AF" if i % 10 == 0 else "SR", str(30 + (i % 60))])
+    hdr = ["device", "site", "pid", "label", "age"]
+    write("dom_profile_coincide.csv", hdr, rows)
+    q = [list(r) for r in rows]
+    q[0][0] = ""
+    q[1][1] = "9"
+    write("dom_profile_quirks.csv", hdr, q)
+    rows = []
+    for op, machine in (("O1", "E6"), ("O2", "E6"), ("O3", "Aloka"), ("Other", "S10"), ("Other", "Other")):
+        rows += [[op, machine] for _ in range(50)]
+    write("dom_profile_nested.csv", ["op", "machine"], rows)
+    rows = []
+    for k in range(30):
+        rows += [[f"R{k:02d}", f"S{k % 3}"] for _ in range(30 - k)]
+    write("dom_profile_many.csv", ["reader", "site"], rows)
+    rnd = random.Random(21)
+    rows = []
+    for i in range(240):
+        af = rnd.random() < 0.15
+        codes = "{'AFIB': 100.0, 'SR': 0.0}" if af else "{'NORM': 100.0, 'SR': 0.0}"
+        rows.append([f"E{i}", str(i // 3), codes, rnd.choice(["Op. 1 ", "Op. 2", "nan"]),
+                     rnd.choice(["E6 ", "Aloka", "S10"])])
+    write("dom_profile_contains.csv", ["Name", "Patient_num", "scp_codes", "Operator ", "Machine"],
+          rows, delimiter=";")
+
+
 if __name__ == "__main__":
+    profile_tables()
     shift_devices(); ranks(); few_and_paired(); clustered(); messy(); sim_sets(); verdicts()
     check_sites(); check_verdicts(); check_clustered(); check_messy()
     print("fixtures written")
