@@ -86,7 +86,7 @@ CATEGORIES <- list(
   list("coincide", "Dimensions that coincide", "Their effects cannot be separated with this data."),
   list("nested", "Levels tied to one level of another dimension", "A result for such a level is also a result for the level it is tied to."),
   list("contrast", "Clean contrasts", "Levels that differ in one dimension while another is held fixed: the best comparisons this data allows."),
-  list("few", "Too few positives for a subgroup claim", ""),
+  list("few", "Positive patients per subgroup for the claim", ""),
   list("data", "Data quality and counting", ""),
   list("unrecorded", "Not recorded", ""))
 

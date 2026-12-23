@@ -201,7 +201,8 @@ def normalise(md):
 
 
 CLAIM_STATUS_LINES = ("A subgroup needs at least", "Per level: **enough**",
-                      "### Too few positives for a subgroup claim")
+                      "### Too few positives for a subgroup claim",       # reference
+                      "### Positive patients per subgroup for the claim")  # R (renamed 2026-12-23)
 CLAIM_STATUS_TEXT = ("the claim cannot be proved in", "fewer positive patients than planned in",
                      "too few positive patients for a separate claim in")
 
