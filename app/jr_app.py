@@ -1264,7 +1264,7 @@ if not _register_offer_dismissed():
 
 page = st.sidebar.radio(
     "Navigation",
-    ["Scripts", "🧪  Clinical", "⚙  Settings", "🔧  Admin"],
+    ["Scripts", "🧪  Clinical", "🧭  Operating domain", "⚙  Settings", "🔧  Admin"],
     label_visibility="collapsed",
 )
 st.sidebar.markdown("---")
@@ -2391,6 +2391,21 @@ if page == "🧪  Clinical":
         render_script_panel("Clinical", _clin_choice, _clin_cfg,
                             _clin_cfg["param_type"], heading="section")
 
+    st.stop()
+
+# ---------------------------------------------------------------------------
+# Operating-domain page (renders and stops). Guided stages 1 to 4 of the
+# operating-domain guideline plus an expert view; orchestration only, every
+# result from the dom R scripts through jrrun (app/dom_domain.py).
+# ---------------------------------------------------------------------------
+
+if page == "🧭  Operating domain":
+    if APP_DIR not in sys.path:
+        sys.path.insert(0, APP_DIR)
+    import dom_domain
+    dom_domain.render_dom_domain(
+        JRRUN=JRRUN, BASH_PREFIX=BASH_PREFIX, PROJECT_ROOT=PROJECT_ROOT,
+    )
     st.stop()
 
 # ---------------------------------------------------------------------------
