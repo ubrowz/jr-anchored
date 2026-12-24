@@ -47,7 +47,7 @@
 #   Nelson (2004). Accelerated Testing. Wiley.
 #
 # Author: Joep Rous
-# Version: 1.2
+# Version: 1.3
 
 # ---------------------------------------------------------------------------
 # Helpers (before renv)
@@ -153,7 +153,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -241,7 +241,7 @@ save_rdt_report <- function(file_path, n, k, n_suspensions,
     paste0('<tr><td class="l">T* / T_threshold</td><td>', he(sprintf("%.3f", T_star / T_threshold)),
            if (T_star >= T_threshold) ' &mdash; criterion met' else ' &mdash; criterion NOT met', '</td></tr>'),
     paste0('<tr><td class="l">Demonstrated &eta; (char. life)</td><td>', he(sprintf("%.2f", eta_demo)), '</td></tr>'),
-    paste0('<tr><td class="l">Demonstrated R at target life</td><td>', he(fmt4(R_demo_wb)), '</td></tr>'),
+    paste0('<tr><td class="l">Demonstrated R at target life</td><td>', he(jr_round_down(R_demo_wb)), '</td></tr>'),
     paste0('<tr><td class="l">Margin (R_demo &minus; claim)</td><td>', he(sprintf("%+.4f", margin_wb)), '</td></tr>'),
     paste0('<tr><td class="l">Weibayes Verdict</td><td ', paste0('style="font-weight:bold;color:', p_col(pass_wb), '"'), '>',
            p_icon(pass_wb), '</td></tr>')
@@ -311,7 +311,7 @@ save_rdt_report <- function(file_path, n, k, n_suspensions,
     '<tr><td class="l" colspan="2"><div class="subsec">Binomial Verification (Clopper-Pearson)</div></td></tr>',
     paste0('<tr><td class="l">Upper Bound on Fail Rate</td><td>F_upper = ', he(fmt4(F_upper_binom)),
            ' (', he(sprintf("%.1f%%", F_upper_binom * 100)), ')</td></tr>'),
-    paste0('<tr><td class="l">Demonstrated R Lower Bound</td><td>R_lower = ', he(fmt4(R_lower_binom)), '</td></tr>'),
+    paste0('<tr><td class="l">Demonstrated R Lower Bound</td><td>R_lower = ', he(jr_round_down(R_lower_binom)), '</td></tr>'),
     paste0('<tr><td class="l">Margin (R_lower &minus; claim)</td><td>', he(sprintf("%+.4f", margin_binom)), '</td></tr>'),
     paste0('<tr><td class="l">Binomial Verdict</td><td ', binom_verdict_style, '>', p_icon(pass_binom), '</td></tr>'),
     wb_rows,
@@ -380,13 +380,13 @@ save_rdt_report <- function(file_path, n, k, n_suspensions,
     '{"k":"k (failures at target life)","v":', jvn(k, "%.0f"), '},',
     '{"k":"Suspensions","v":', jvn(n_suspensions, "%.0f"), '},',
     '{"k":"F_upper (binomial)","v":', jvn(F_upper_binom, "%.4f"), '},',
-    '{"k":"R_lower (binomial)","v":', jvn(R_lower_binom, "%.4f"), '},',
+    '{"k":"R_lower (binomial)","v":', jvn(as.numeric(jr_round_down(R_lower_binom)), "%.4f"), '},',
     '{"k":"Binomial margin","v":', jvn(margin_binom, "%.4f"), '},',
     '{"k":"Binomial verdict","v":', jvs(if (pass_binom) "PASS" else "FAIL"), '},',
     '{"k":"T_star","v":', jvn(T_star, "%.4e"), '},',
     '{"k":"T_threshold","v":', jvn(T_threshold, "%.4e"), '},',
     '{"k":"eta_demo (char. life)","v":', jvn(eta_demo, "%.2f"), '},',
-    '{"k":"R_demo (Weibayes)","v":', jvn(R_demo_wb, "%.4f"), '},',
+    '{"k":"R_demo (Weibayes)","v":', jvn(suppressWarnings(as.numeric(jr_round_down(R_demo_wb))), "%.4f"), '},',
     '{"k":"Weibayes margin","v":', jvn(margin_wb, "%.4f"), '},',
     '{"k":"Weibayes verdict","v":', wb_verdict_str, '},',
     '{"k":"Overall verdict","v":', jvs(if (overall_pass) "PASS" else "FAIL"), '}'
@@ -561,16 +561,16 @@ if (n_early > 0) {
 }
 cat(sprintf("  Upper bound on fail rate:   F_upper = %.4f  (%.1f%%)\n",
             F_upper_binom, F_upper_binom * 100))
-cat(sprintf("  Demonstrated R lower bound: R_lower = %.4f\n", R_lower_binom))
+cat(sprintf("  Demonstrated R lower bound: R_lower = %s\n", jr_round_down(R_lower_binom)))
 cat("\n")
 cat(sprintf("  Claim:    R >= %g at %g, confidence %g\n",
             reliability, target_life, confidence))
 cat(sprintf("  Margin:   R_lower - R_claim = %+.4f\n", margin_binom))
 cat("\n")
 if (pass_binom) {
-  cat(sprintf("  Verdict: PASS  (R_lower %.4f >= claim %g)\n", R_lower_binom, reliability))
+  cat(sprintf("  Verdict: PASS  (R_lower %s >= claim %g)\n", jr_round_down(R_lower_binom), reliability))
 } else {
-  cat(sprintf("  Verdict: FAIL  (R_lower %.4f < claim %g)\n", R_lower_binom, reliability))
+  cat(sprintf("  Verdict: FAIL  (R_lower %s < claim %g)\n", jr_round_down(R_lower_binom), reliability))
 }
 cat("-----------------------------------------------------------------\n\n")
 
@@ -585,16 +585,16 @@ if (use_weibayes) {
               T_star / T_threshold,
               if (T_star >= T_threshold) "[ PASS criterion met ]" else "[ PASS criterion NOT met ]"))
   cat(sprintf("  Demonstrated eta (char. life):         %.2f\n", eta_demo))
-  cat(sprintf("  Demonstrated R at %g:               %.4f\n", target_life, R_demo_wb))
+  cat(sprintf("  Demonstrated R at %g:               %s\n", target_life, jr_round_down(R_demo_wb)))
   cat("\n")
   cat(sprintf("  Claim:    R >= %g at %g, confidence %g\n",
               reliability, target_life, confidence))
   cat(sprintf("  Margin:   R_demo - R_claim = %+.4f\n", margin_wb))
   cat("\n")
   if (pass_wb) {
-    cat(sprintf("  Verdict: PASS  (R_demo %.4f >= claim %g)\n", R_demo_wb, reliability))
+    cat(sprintf("  Verdict: PASS  (R_demo %s >= claim %g)\n", jr_round_down(R_demo_wb), reliability))
   } else {
-    cat(sprintf("  Verdict: FAIL  (R_demo %.4f < claim %g)\n", R_demo_wb, reliability))
+    cat(sprintf("  Verdict: FAIL  (R_demo %s < claim %g)\n", jr_round_down(R_demo_wb), reliability))
   }
   cat("-----------------------------------------------------------------\n\n")
 }

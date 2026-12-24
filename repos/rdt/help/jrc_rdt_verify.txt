@@ -117,9 +117,14 @@ Examples:
 	  jrc_rdt_verify results.csv --reliability 0.95 --confidence 0.90 --target_life 5000 --beta 2.0
 	  Result: Both Binomial and Weibayes PASS.
 
-	With life extension — test to 2x target_life, beta = 2.0:
+	With life extension — units run to 2x target_life at use conditions, beta = 2.0:
+	  jrc_rdt_verify results.csv --reliability 0.95 --confidence 0.90 --target_life 5000 --beta 2.0
+	  The time column holds the actual 10000 hours. Do not add --accel_factor 2.0:
+	  that would count the longer test twice.
+
+	With accelerated stress — each test hour equals 2 use hours, beta = 2.0:
 	  jrc_rdt_verify results.csv --reliability 0.95 --confidence 0.90 --target_life 5000 --beta 2.0 --accel_factor 2.0
-	  Result: Each unit's t_eff = time * 2; T* benefits from the extended test.
+	  Result: Each unit's t_eff = time * 2.
 
 	Custom column names:
 	  jrc_rdt_verify data.csv --reliability 0.95 --confidence 0.90 --target_life 5000 --time_col hours --status_col event

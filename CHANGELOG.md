@@ -30,6 +30,23 @@ SciPy.
   normal approximation and were up to 3 too low. They are now exact for the
   t-test, so **some sample sizes go up by 1 to 3**, and a few go down by 1.
 
+Round trip, found by feeding printed values into the next script.
+
+- **`jrc_rdt_verify` help**: the example for a test that runs longer than the
+  target life used `--accel_factor 2.0`, which counts the longer test twice and
+  can give a PASS that is not justified. **If you followed that example, repeat
+  the evaluation without `--accel_factor`.** The script itself was correct.
+- **`jrc_clinical_dx_roc`**: the cutoff was printed with 6 digits. For scores with
+  more digits it could classify a subject differently. It is now printed exactly.
+- Demonstrated values are rounded down instead of to nearest
+  (`jrc_ss_discrete_ci`, `jrc_ss_attr_ci`, `jrc_rdt_verify`,
+  `jrc_shelf_life_linear`), so that the printed value is always supported by the
+  data. Required minimums in `jrc_rdt_plan` (Weibayes criterion) and
+  `jrc_clinical_dx_ss` (power per arm) are rounded up. Verdicts do not change.
+- **`jrc_shelf_life_linear`** warns when the estimate is more than twice the last
+  time point; `jrc_shelf_life_extrapolate` already rejected such a time.
+- `jrc_gen_boxcox` help: the usage line now names `n`.
+
 Damaged data files, found by running every script that reads a file on ten kinds
 of damaged copies.
 

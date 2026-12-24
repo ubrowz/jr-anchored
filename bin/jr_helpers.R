@@ -455,5 +455,32 @@ jr_as_whole <- function(x) {
   as.integer(v)
 }
 
+# Printed values that a user carries forward to the next script or into a claim
+# (docs/RELEASE_QUALITY.md, check 3) are rounded to the safe side, never to
+# nearest: 0.95049 printed as 0.9505 is a claim the data do not support.
+# jr_round_down: a demonstrated proportion, reliability or shelf life.
+# jr_round_up:   a required minimum.
+jr_round_down <- function(x, digits = 4) {
+  y <- floor(x * 10^digits) / 10^digits
+  up <- round(y + 10^-digits, digits)
+  y <- ifelse(!is.na(x) & up <= x, up, y)   # 0.29 * 100 is 28.999...
+  ifelse(is.na(x), "NA", sprintf("%.*f", digits, y))
+}
+jr_round_up <- function(x, digits = 4) {
+  y <- ceiling(x * 10^digits) / 10^digits
+  dn <- round(y - 10^-digits, digits)
+  sprintf("%.*f", digits, ifelse(dn >= x, dn, y))
+}
+
+# A data value (for example a cutoff) with as many digits as it needs to read
+# back as exactly the same number.
+jr_exact_number <- function(x) {
+  for (d in 6:17) {
+    s <- sprintf("%.*g", d, x)
+    if (as.numeric(s) == x) break
+  }
+  s
+}
+
 # --- Statistical building blocks shared between scripts
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_stats_helpers.R"))

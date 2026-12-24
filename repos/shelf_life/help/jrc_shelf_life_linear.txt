@@ -78,6 +78,10 @@ Notes:
 	a trend over time. The shelf life estimate is reported with a warning.
 	Consider collecting more data or extending the time range.
 
+	An estimate of more than twice the last time point gets a warning: it is
+	too far beyond the data for a claim (jrc_shelf_life_extrapolate rejects it).
+	The estimate is rounded down.
+
 	The regression line is shown solid within the observed time range
 	and dashed beyond it (extrapolated region) on the plot.
 

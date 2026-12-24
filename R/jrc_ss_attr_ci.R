@@ -38,7 +38,7 @@
 # k_factor(N, p, confidence) == k_sample is located precisely in ~50 iterations.
 #
 # Author: Joep Rous
-# Version: 1.2
+# Version: 1.3
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -49,7 +49,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(tolerance)
@@ -261,7 +261,7 @@ report_proportion <- function(ks, proportion, where) {
   } else {
     jr_say("\u2705 Result:")
     jr_say(paste("   k-factor from sample:                  ", round(ks, 4)))
-    jr_say(paste("   proportion achieved at", confidence, "confidence: ", round(proportion, 4)))
+    jr_say(paste("   proportion achieved at", confidence, "confidence: ", jr_round_down(proportion)))
     jr_say("   (at this proportion the tolerance interval bound coincides with the")
     jr_say("    spec limit; compare it with the proportion required by your protocol)")
   }

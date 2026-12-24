@@ -90,7 +90,7 @@
 # for the report — jrc_clinical_dx_accuracy --ci exact reports that interval.
 #
 # Author: Joep Rous
-# Version: 1.2
+# Version: 1.3
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -101,7 +101,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -429,7 +429,7 @@ if (method == "precision") {
   if (pw_joint < power) {
     jr_say(sprintf("   \u26a0\ufe0f  If both goals are co-primary (the study succeeds only when"))
     jr_say(sprintf("   both are met), the joint power is below the target %g. To", power))
-    jr_say(sprintf("   reach it, size each arm at --power %.4f (= sqrt(%g)).", sqrt(power), power))
+    jr_say(sprintf("   reach it, size each arm at --power %s (= sqrt(%g)).", jr_round_up(sqrt(power)), power))
   }
 }
 jr_say("   Sizes both arms; the total satisfies whichever binds.")

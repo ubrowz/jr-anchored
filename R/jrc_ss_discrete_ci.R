@@ -41,7 +41,7 @@
 #   (Exact binomial confidence interval — the standard for regulatory submissions.)
 #
 # Author: Joep Rous
-# Version: 2.1
+# Version: 2.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -52,7 +52,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "2.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "2.2"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -121,7 +121,7 @@ jr_say("   ===================================================================")
 jr_say(paste("   confidence:                               ", confidence))
 jr_say(paste("   units tested (n):                        ", n))
 jr_say(paste("   failures observed (f):                   ", f))
-jr_say(paste("   proportion achieved:                     ", round(p_actual, 4)))
+jr_say(paste("   proportion achieved:                     ", jr_round_down(p_actual)))
 jr_say(" ")
 
 # ---------------------------------------------------------------------------
@@ -137,7 +137,7 @@ jr_say("   -------------------------------------------------------")
 for (fi in 0:f) {
   p    <- binomial_proportion(confidence, n, fi)
   note <- if (fi == f) "  <- actual result" else ""
-  jr_say(sprintf("    f = %2d         %.4f                %s", fi, p, note))
+  jr_say(sprintf("    f = %2d         %s                %s", fi, jr_round_down(p), note))
 }
 
 jr_say("   -------------------------------------------------------")
@@ -169,7 +169,7 @@ n_seq <- unique(c(seq(n_min, n, by = step), n))
 for (ni in n_seq) {
   p    <- binomial_proportion(confidence, ni, f)
   note <- if (ni == n) "  <- actual result" else ""
-  jr_say(sprintf("    n = %4d        %.4f                %s", ni, p, note))
+  jr_say(sprintf("    n = %4d        %s                %s", ni, jr_round_down(p), note))
 }
 
 jr_say("   -------------------------------------------------------")

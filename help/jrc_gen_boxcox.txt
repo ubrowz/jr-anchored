@@ -3,7 +3,7 @@ Description: Generates a synthetic right-skewed dataset from a Weibull distribut
              suitable for testing Box-Cox transformation in jrc_ss_attr and related
              scripts. All values are strictly positive. 
 
-Usage: jrc_gen_boxcox "shape" "scale" "output_folder" ["seed"]
+Usage: jrc_gen_boxcox "n" "shape" "scale" "output_folder" ["seed"]
 
 Arguments:
         n             number of observations to generate (positive integer)

@@ -45,6 +45,11 @@ def case(script, args, *checks):
     CASES.setdefault(script, []).append({"args": [str(a) for a in args], "checks": out})
 
 
+def down(v):
+    """Demonstrated values are printed rounded down to 4 decimals"""
+    return math.floor(v * 1e4) / 1e4
+
+
 def table(path):
     with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
         rows = list(csv.DictReader(line for line in fh if not line.startswith("#")))
@@ -102,7 +107,7 @@ for n, two, d in ((10, 0, 3), (15, 1, 3.0), (30, 1, 2.7)):
          ("required sample size for verification:", m, 0))
     pa = brentq(lambda p: K(n, p, .95) - d, .3, 1 - 1e-7)
     case("jrc_ss_attr_ci.R", [.95, f, "value", *lim],
-         ("proportion achieved at [0-9.]+ confidence:", pa, 6e-4))
+         ("proportion achieved at [0-9.]+ confidence:", down(pa), 0))
     for N, verdict in ((m, "PASS"), (m - 1, "FAIL")):
         case("jrc_ss_attr_check.R", [.95, .95, f, "value", *lim, N],
              ("k-factor from pilot sample:", d, 6e-5),
@@ -124,7 +129,7 @@ for p, c in ((.95, .95), (.99, .95), (.9, .9), (.995, .99), (.8, .95)):
          *[(rf"f = +{k} +n =", n_binom(p, c, k), 0) for k in (0, 1, 2, 5, 10)])
 for c, n, k in ((.95, 30, 1), (.95, 59, 0), (.9, 125, 3), (.99, 20, 5)):
     case("jrc_ss_discrete_ci.R", [c, n, k],
-         ("proportion achieved:", st.beta.ppf(1 - c, n - k, k + 1), 6e-5))
+         ("proportion achieved:", down(st.beta.ppf(1 - c, n - k, k + 1)), 0))
 for n, k in ((125, 2), (93, 1), (92, 1), (59, 0), (58, 0)):
     u = st.beta.ppf(.95, k + 1, n - k)
     case("jrc_verify_discrete.R", [n, k, .95, .95], ("CI bound:", 100 * u, .006),
@@ -293,7 +298,7 @@ for name, r, c, b, tm, sts in (("rdt_no_failure.csv", .95, .9, 2, [1000.] * 45, 
     rb = 1 - st.beta.ppf(c, k + 1, len(tm) - k)
     rw = math.exp(-1000 ** b * st.chi2.ppf(c, 2 * k + 2) / 2 / sum(v ** b for v in tm))
     case("jrc_rdt_verify.R", [f, "--reliability", r, "--confidence", c, "--target_life", 1000, "--beta", b],
-         ("Demonstrated R lower bound: R_lower =", rb, 6e-5), ("Demonstrated R at 1000:", rw, 6e-5),
+         ("Demonstrated R lower bound: R_lower =", down(rb), 0), ("Demonstrated R at 1000:", down(rw), 0),
          "Overall Verdict: " + ("PASS" if rw >= r else "FAIL"))
 
 
@@ -843,6 +848,15 @@ k_ = np.arange(arms + 1)
 pw = st.binom.pmf(k_, arms, .9)[st.beta.ppf(.05, np.maximum(k_, 1), arms - k_ + 1) >= .8].sum()
 case("jrc_clinical_dx_ss.R", [*["--sens-expected", .9, "--spec-expected", .95, "--prevalence", .1], "--method", "hypothesis",
                               "--sens-goal", .8, "--spec-goal", .9, "--exact"], ("arm sizes\\): sens", pw, 6e-4))
+# Without --exact: normal approximation at the printed total N, prevalence 0.5
+za = q(.95)
+arm = lambda e, g: math.ceil((za * math.sqrt(g * (1 - g)) + q(.7) * math.sqrt(e * (1 - e))) ** 2 / (e - g) ** 2)
+half = max(arm(.9, .8), arm(.95, .9))
+pws = [st.norm.cdf(((e - g) * math.sqrt(half) - za * math.sqrt(g * (1 - g))) / math.sqrt(e * (1 - e)))
+       for e, g in ((.9, .8), (.95, .9))]
+case("jrc_clinical_dx_ss.R", ["--sens-expected", .9, "--spec-expected", .95, "--prevalence", .5, "--method", "hypothesis",
+                              "--sens-goal", .8, "--spec-goal", .9, "--power", .7],
+     ("arm sizes\\): sens", pws[0], 6e-4), (", spec (?=0)", pws[1], 6e-4), ("Joint power[^:]*:", pws[0] * pws[1], 6e-4))
 # Double plan of the AQL 1% / RQL 5% case: risks and mean sample size of the printed plan 69,0,3 / 69,3
 for p, lab in ((.01, "AQL"), (.05, "RQL")):
     d = np.arange(1, 4)

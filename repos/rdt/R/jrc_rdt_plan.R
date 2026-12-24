@@ -32,7 +32,7 @@
 #   Nelson (2004). Accelerated Testing. Wiley.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Helpers (before renv)
@@ -119,7 +119,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -216,7 +216,9 @@ cat("  ----------------------------------------------------------------\n\n")
 if (use_weibayes) {
   Tstar <- qchisq(confidence, 2L * (k_allowed + 1L)) * target_life^beta /
            (2 * (-log(reliability)))
-  cat(sprintf("  Weibayes criterion (k=%d):  sum(t_eff_i ^ %.2f) >= %.4e\n\n", k_allowed, beta, Tstar))
+  unit <- 10^(floor(log10(Tstar)) - 4)   # rounded up: a required minimum
+  cat(sprintf("  Weibayes criterion (k=%d):  sum(t_eff_i ^ %.2f) >= %.4e\n\n", k_allowed, beta,
+              ceiling(Tstar / unit) * unit))
 }
 
 if (!is.null(beta_sens_df)) {

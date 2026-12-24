@@ -200,7 +200,8 @@ class TestClinicalDxSSJointPower:
         """TC-CLIN-DXSS-015: code review 2026-10, CLN-01. TC-003 inputs at prevalence
         0.30: N = 359, expected arms 107.7 / 251.3. Independent reference (SciPy normal
         approximation, alpha 0.025 one-sided): power sens 0.8012, spec 0.8261, joint
-        0.6619 < 0.80 → warning, recommend --power sqrt(0.8) = 0.8944."""
+        0.6619 < 0.80 → warning, recommend --power sqrt(0.8) = 0.89443,
+        rounded up to 0.8945."""
         args = list(HYP)
         args[args.index("--prevalence") + 1] = "0.30"
         r = run(SCRIPT, *args)
@@ -208,7 +209,7 @@ class TestClinicalDxSSJointPower:
         assert r.returncode == 0, out
         assert report_int(r, "N TOTAL") == 359, out
         assert "Joint power (BOTH goals met)   : 0.662" in out, out
-        assert "--power 0.8944" in out, out
+        assert "--power 0.8945" in out, out
 
 
 EXACT = ["--method", "hypothesis", "--exact", "--alpha", "0.05", "--sides", "1",

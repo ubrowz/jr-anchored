@@ -54,7 +54,7 @@
 # FAIL when it crosses earlier (code review 2026-10, SL-02).
 #
 # Author: Joep Rous
-# Version: 1.4
+# Version: 1.5
 
 # ---------------------------------------------------------------------------
 # Argument validation
@@ -133,7 +133,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.4"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.5"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -320,7 +320,7 @@ if (!crossing_exists) {
     confidence * 100, t_search_max
   ))
 } else {
-  shelf_life_label <- sprintf("%.4f", shelf_life)
+  shelf_life_label <- jr_round_down(shelf_life)
 }
 
 # Verdict (SL-02): the bound must not cross the spec limit within the
@@ -404,7 +404,7 @@ if (has_batch) {
   if (pool_model != "full") {
     for (k in seq_along(units)) {
       cat(sprintf("    batch %-10s shelf life: %s%s\n", units[[k]]$label,
-                  if (is.na(unit_sl[k])) sprintf("> %.4g", t_search_max) else sprintf("%.4f", unit_sl[k]),
+                  if (is.na(unit_sl[k])) sprintf("> %.4g", t_search_max) else jr_round_down(unit_sl[k]),
                   if (k == lim_idx && crossing_exists) "  <- limiting" else ""))
     }
   }
@@ -436,6 +436,14 @@ cat(sprintf("  %s %s CI bound crosses spec limit at:  %s\n",
 cat(sprintf("  Verdict: %s  (bound %s the spec limit within the observed range, t_max = %g)\n\n",
             if (verdict_pass) "PASS" else "FAIL",
             if (verdict_pass) "does not cross" else "crosses", t_max))
+
+# Same limit as jrc_shelf_life_extrapolate, which rejects such a time
+far_extrapolation <- is.na(shelf_life) || shelf_life > 2 * t_max
+if (far_extrapolation) {
+  cat(sprintf("  \u26a0\ufe0f  The estimate is more than twice the last time point (%g).\n", t_max))
+  cat("   That is too far beyond the data to support a shelf life claim:\n")
+  cat("   jrc_shelf_life_extrapolate rejects it. Collect data at later times.\n\n")
+}
 
 if (p_slope >= 0.05) {
   cat("  \u26a0\ufe0f  Slope is not statistically significant. The data do not\n")
@@ -562,7 +570,7 @@ ggsave(out_file, plot = p, width = 8, height = 5, dpi = 150, bg = BG)
 save_linear_report <- function(csv_file, spec_limit, confidence, direction,
                                 transform, n_total, n_timepoints, t_min, t_max,
                                 bf, b0, b1, r2, sigma, p_slope, p_intercept,
-                                shelf_life_label,
+                                shelf_life_label, far_extrapolation,
                                 png_path) {
   he <- jr_html_escape
   f5 <- function(x) sprintf("%.5f", x)
@@ -682,6 +690,8 @@ save_linear_report <- function(csv_file, spec_limit, confidence, direction,
     '</table>',
     paste0('<div class="result-box">Shelf life estimate: ', he(shelf_life_label),
            ' &mdash; ', if (verdict_pass) 'PASS' else 'FAIL', '</div>'),
+    if (far_extrapolation) paste0('<p>&#9888;&#65039; The estimate is more than twice the last time point (',
+      t_max, '). That is too far beyond the data to support a shelf life claim.</p>') else '',
     '</div>',
 
     '<div class="section"><div class="sec-ttl">5. Chart</div>',
@@ -795,7 +805,7 @@ if (want_report) {
     csv_file, spec_limit, confidence, direction,
     transform, n_total, n_timepoints, t_min, t_max,
     bf, b0, b1, r2, sigma, p_slope, p_intercept,
-    shelf_life_label,
+    shelf_life_label, far_extrapolation,
     out_file
   )
 }

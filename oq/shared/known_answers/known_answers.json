@@ -72,7 +72,8 @@
   {"args": ["--method", "precision", "--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--halfwidth", "0.05"], "checks": [["n reference \\+ +:", [139.0], 0], ["n reference - +:", [73.0], 0]]},
   {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--alpha", "0.025"], "checks": [["n reference \\+ +:", [108.0], 0], ["n reference - +:", [239.0], 0]]},
   {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--exact"], "checks": [["n reference \\+ +:", [94.0], 0], ["n reference - +:", [203.0], 0]]},
-  {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--exact"], "checks": [["arm sizes\\): sens", [0.8562185754], 0.0006]]}
+  {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--exact"], "checks": [["arm sizes\\): sens", [0.8562185754], 0.0006]]},
+  {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.5", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--power", "0.7"], "checks": [["arm sizes\\): sens", [0.968701052], 0.0006], [", spec (?=0)", [0.70084454], 0.0006], ["Joint power[^:]*:", [0.6789088432], 0.0006]]}
 ],
 "jrc_clinical_km.R": [
   {"args": ["repos/clinical/oq/data/km_aml_miller1981.csv", "--group", "group", "--time-point", "20", "--conf", "0.9"], "checks": [["Chi-square =", [3.396388699], 6e-05], ["\\nMaintained +S\\(20\\) =", [0.7159090909, 0.5193939654, 0.9867766293], 6e-05], ["\\nNonmaintained +S\\(20\\) =", [0.5833333333, 0.3905107839, 0.8713658925], 6e-05]]}
@@ -163,8 +164,8 @@
   {"args": ["--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [[">=", [44890567.48035485], 4489.056748035486]]}
 ],
 "jrc_rdt_verify.R": [
-  {"args": ["oq/shared/known_answers/rdt_no_failure.csv", "--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [["Demonstrated R lower bound: R_lower =", [0.9501185073], 6e-05], ["Demonstrated R at 1000:", [0.9501185073], 6e-05], "Overall Verdict: PASS"]},
-  {"args": ["oq/shared/known_answers/rdt_one_failure.csv", "--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [["Demonstrated R lower bound: R_lower =", [0.8531328039], 6e-05], ["Demonstrated R at 1000:", [0.9214219917], 6e-05], "Overall Verdict: FAIL"]}
+  {"args": ["oq/shared/known_answers/rdt_no_failure.csv", "--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [["Demonstrated R lower bound: R_lower =", [0.9501], 0], ["Demonstrated R at 1000:", [0.9501], 0], "Overall Verdict: PASS"]},
+  {"args": ["oq/shared/known_answers/rdt_one_failure.csv", "--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [["Demonstrated R lower bound: R_lower =", [0.8531], 0], ["Demonstrated R at 1000:", [0.9214], 0], "Overall Verdict: FAIL"]}
 ],
 "jrc_shelf_life_arrhenius.R": [
   {"args": ["60", "25", "20", "10"], "checks": [["\\(AF\\):", [34.6989308242], 0.0006]]}
@@ -219,9 +220,9 @@
   {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4", "22"], "checks": [["k-factor from pilot sample:", [2.7], 6e-05], ["k-factor required for N = \\d+ :", [2.7047447949], 0.0006], "FAIL:"]}
 ],
 "jrc_ss_attr_ci.R": [
-  {"args": ["0.95", "oq/shared/known_answers/normal_n10.csv", "value", "14", "-"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.9556481865], 0.0006]]},
-  {"args": ["0.95", "oq/shared/known_answers/normal_n15.csv", "value", "14.0", "26.0"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.9526737555], 0.0006]]},
-  {"args": ["0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.961699681], 0.0006]]}
+  {"args": ["0.95", "oq/shared/known_answers/normal_n10.csv", "value", "14", "-"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.9556], 0]]},
+  {"args": ["0.95", "oq/shared/known_answers/normal_n15.csv", "value", "14.0", "26.0"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.9526], 0]]},
+  {"args": ["0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.9616], 0]]}
 ],
 "jrc_ss_discrete.R": [
   {"args": ["0.95", "0.95"], "checks": [["f = +0 +n =", [59.0], 0], ["f = +1 +n =", [93.0], 0], ["f = +2 +n =", [124.0], 0], ["f = +5 +n =", [208.0], 0], ["f = +10 +n =", [336.0], 0]]},
@@ -231,10 +232,10 @@
   {"args": ["0.8", "0.95"], "checks": [["f = +0 +n =", [14.0], 0], ["f = +1 +n =", [22.0], 0], ["f = +2 +n =", [30.0], 0], ["f = +5 +n =", [50.0], 0], ["f = +10 +n =", [82.0], 0]]}
 ],
 "jrc_ss_discrete_ci.R": [
-  {"args": ["0.95", "30", "1"], "checks": [["proportion achieved:", [0.8514039313], 6e-05]]},
-  {"args": ["0.95", "59", "0"], "checks": [["proportion achieved:", [0.9504923901], 6e-05]]},
-  {"args": ["0.9", "125", "3"], "checks": [["proportion achieved:", [0.9473368103], 6e-05]]},
-  {"args": ["0.99", "20", "5"], "checks": [["proportion achieved:", [0.467893591], 6e-05]]}
+  {"args": ["0.95", "30", "1"], "checks": [["proportion achieved:", [0.8514], 0]]},
+  {"args": ["0.95", "59", "0"], "checks": [["proportion achieved:", [0.9504], 0]]},
+  {"args": ["0.9", "125", "3"], "checks": [["proportion achieved:", [0.9473], 0]]},
+  {"args": ["0.99", "20", "5"], "checks": [["proportion achieved:", [0.4678], 0]]}
 ],
 "jrc_ss_equivalence.R": [
   {"args": ["0.5", "1", "1"], "checks": [["p = 0.90", [28.0, 36.0, 55.0], 0], ["p = 0.95", [36.0, 45.0, 66.0], 0], ["p = 0.99", [53.0, 65.0, 90.0], 0], ["at 95/95 requires N >=", [45.0], 0]]},

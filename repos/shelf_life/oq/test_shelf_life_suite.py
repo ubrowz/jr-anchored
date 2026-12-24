@@ -1319,7 +1319,8 @@ class TestShelfLifeBatchModels:
     """Code review 2026-10, SL-02 / SL-03. Independent references for the batch
     models: closed-form ANCOVA (common slope from pooled within-batch sums of squares,
     df = N - batches - 1) and per-batch OLS, with t quantiles and root finding in
-    SciPy; spec 95, one-sided 95%."""
+    SciPy; spec 95, one-sided 95%. Shelf lives 1.160972 and 3.951253, printed
+    rounded down."""
 
     def test_tc_shelf_lin_020_verdict_pass(self):
         r = run("jrc_shelf_life_linear.R", data("shelf_life_linear_homogeneous.csv"), "80.0", "0.95")
@@ -1338,15 +1339,15 @@ class TestShelfLifeBatchModels:
         out = combined(r)
         assert r.returncode == 0, out
         assert "Model:   PARTIAL POOL" in out, out
-        assert "batch C          shelf life: 1.1610  <- limiting" in out, out
-        assert "CI bound crosses spec limit at:  1.1610" in out, out
+        assert "batch C          shelf life: 1.1609  <- limiting" in out, out
+        assert "CI bound crosses spec limit at:  1.1609" in out, out
 
     def test_tc_shelf_lin_023_no_pool(self):
         r = run("jrc_shelf_life_linear.R", data("shelf_life_pool_no_pool.csv"), "95", "0.95")
         out = combined(r)
         assert r.returncode == 0, out
         assert "Model:   DO NOT POOL" in out, out
-        assert "batch C          shelf life: 3.9513  <- limiting" in out, out
+        assert "batch C          shelf life: 3.9512  <- limiting" in out, out
 
     def test_tc_shelf_lin_024_pool_needs_batch(self):
         r = run("jrc_shelf_life_linear.R", data("shelf_life_linear_homogeneous.csv"),
