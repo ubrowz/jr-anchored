@@ -336,8 +336,8 @@ the Contributing section before submitting.
 
 This framework is designed to support compliance with:
 
-- **FDA 21 CFR 820.70(i)** — automated data processing in manufacturing
-- **ISO 13485:2016** — quality management systems for medical devices
+- **FDA 21 CFR Part 820 (QMSR)** — quality management system regulation; incorporates ISO 13485:2016 since February 2026
+- **ISO 13485:2016** — quality management systems for medical devices, including validation of software (clauses 4.1.6 and 7.5.6)
 - **GAMP 5** — good automated manufacturing practice
 
 The combination of pinned package versions, a controlled local repository, SHA256 integrity checking, git-anchored package-hash verification, cryptographically signed releases, and auto-generated validation reports provides the documentation trail typically required during a software audit or FDA submission.

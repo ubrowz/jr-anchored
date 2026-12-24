@@ -87,13 +87,12 @@ Notes:
 	Use jrc_rdt_verify after the test to evaluate whether the claim is demonstrated.
 
 FDA/regulatory context:
-	21 CFR 820.30(f) (Design Verification) requires that each design output meets
-	the design input requirements. A reliability claim such as "R >= 0.95 at 5000
-	cycles, 90% confidence" must be backed by a pre-specified test plan and a
-	statistical evaluation of the results. This script produces the plan; jrc_rdt_verify
+	ISO 13485:2016 section 7.3.6 (design verification), which FDA applies through
+	21 CFR Part 820 (QMSR), requires that design outputs meet the design
+	input requirements. A reliability claim such as "R >= 0.95 at 5000 cycles, 90%
+	confidence" must be backed by a pre-specified test plan and a statistical
+	evaluation of the results. This script produces the plan; jrc_rdt_verify
 	produces the post-test verdict. Together they form the verification protocol and report.
-
-	ISO 13485:2016 section 7.3.6 has equivalent requirements.
 
 Examples:
 	Bogey plan — 95% reliable at 5000 h, 90% confidence:

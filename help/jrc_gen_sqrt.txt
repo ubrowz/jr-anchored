@@ -16,4 +16,4 @@ Arguments:
 	-h| --help  Show this help message
 
 Example:
-       jrc_gen_sqrt "30" "2" "3.0" "~/Downloads/mysqrtdataset.csv" "123"
+       jrc_gen_sqrt "30" "2" "3.0" "~/Downloads" "123"

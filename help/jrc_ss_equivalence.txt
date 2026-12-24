@@ -19,8 +19,8 @@ Arguments:
 
 Output:
        Reports a table of minimum number of pairs for power = 0.90, 0.95, 0.99
-       and confidence = 0.90, 0.95, 0.99. Also highlights the FDA-recommended
-       combination (power = 0.95, confidence = 0.95) and shows the equivalent
+       and confidence = 0.90, 0.95, 0.99. Also highlights a common choice
+       (power = 0.95, confidence = 0.95) and shows the equivalent
        difference-test sample size (jrc_ss_paired) for comparison.
 
        Note: n is the number of pairs, not the total number of observations.

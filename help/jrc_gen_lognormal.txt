@@ -11,4 +11,4 @@ Arguments:
 	-h| --help  Show this help message
 
 Example:
-       jrc_gen_lognormal "3" "3.0" "1.2" "~/Downloads/mynlogormaldataset.csv" "123"
+       jrc_gen_lognormal "3" "3.0" "1.2" "~/Downloads" "123"

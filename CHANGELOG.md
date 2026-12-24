@@ -10,6 +10,24 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
+## [Unreleased]
+
+Text corrections only: no script and no calculation changes. The validation
+plans and reports of v5.1.2 remain valid.
+
+### Fixed
+
+- Help texts and app: "FDA-recommended" for 95% power and 95% confidence
+  (`jrc_ss_paired`, `jrc_ss_equivalence`) and "widely accepted by FDA" for
+  Q10 = 2.0 (`jrc_shelf_life_arrhenius`) had no FDA source; both are now called
+  common choices. Calculations do not change.
+- Regulation references: 21 CFR 820.30(f) and 820.70(i) were removed when FDA's
+  Quality Management System Regulation took effect in February 2026. The README
+  and the `jrc_rdt_*` help texts now refer to 21 CFR Part 820 (QMSR) and ISO 13485.
+- `jrc_gen_*` help: the examples gave a file name where the output folder belongs.
+
+---
+
 ## [5.1.2] — 2026-12-24
 
 Version 5.1.1 was prepared but not published; its changes are included here.

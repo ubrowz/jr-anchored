@@ -18,4 +18,4 @@ Arguments:
 	-h| --help  Show this help message
 
 Example:
-       jrc_gen_boxcox "30" "1.5" "2.0" "~/Downloads/myboxcoxdataset.csv" "123"
+       jrc_gen_boxcox "30" "1.5" "2.0" "~/Downloads" "123"

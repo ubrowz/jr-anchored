@@ -103,9 +103,9 @@ Notes:
 
 FDA/regulatory context:
 	The test plan (jrc_rdt_plan) and this verification script (jrc_rdt_verify) together
-	constitute the pre-specified statistical test protocol required under 21 CFR 820.30(f)
-	and ISO 13485:2016 section 7.3.6. The plan must be pre-specified (written before
-	testing begins). The acceptance criteria (R, C, k_allowed, beta, accel_factor) must
+	constitute the pre-specified statistical test protocol for design verification under
+	ISO 13485:2016 section 7.3.6, which FDA applies through 21 CFR Part 820 (QMSR).
+	The plan must be pre-specified (written before testing begins). The acceptance criteria (R, C, k_allowed, beta, accel_factor) must
 	not be changed after data collection starts.
 
 Examples:

@@ -164,7 +164,7 @@ CATALOGUE = {
             "description": (
                 "Minimum number of paired observations to detect a meaningful difference "
                 "δ between two conditions. Reports n for a range of power and confidence "
-                "combinations including the FDA-recommended (0.95, 0.95)."
+                "combinations including the common choice (0.95, 0.95)."
             ),
             "param_type": "ss_power",
             "sample_data_dir": None,

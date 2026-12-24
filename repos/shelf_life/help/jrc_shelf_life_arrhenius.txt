@@ -38,8 +38,8 @@ When to use Arrhenius vs Q10:
 	drug-device combinations, and ICH Q1E stability submissions.
 
 	Use Q10 (jrc_shelf_life_q10) for sterile barrier and packaging
-	integrity when experimental Ea data are not available. ASTM F1980
-	Q10 = 2.0 is widely accepted by FDA for packaging shelf life claims.
+	integrity when experimental Ea data are not available. Q10 = 2.0
+	is a common conservative choice; confirm the result with real-time aging.
 
 Notes:
 	Arrhenius kinetics assume a single dominant degradation mechanism.
