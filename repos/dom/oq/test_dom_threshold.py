@@ -33,6 +33,10 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-THR-017  Claim out of (0, 1) -> non-zero exit
   TC-DOM-THR-018  --where column not in table -> non-zero exit
   TC-DOM-THR-019  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+  TC-DOM-THR-020  Specificity threshold as printed, applied to the demo
+                  calibration negatives -> flags exactly the certified 64
+  TC-DOM-THR-021  Scores with 15 digits, both sides: the printed threshold,
+                  read back, misses / flags exactly the certified number
 
 Numeric references (TC-003/004), exact one-sided 95 % Clopper-Pearson upper
 bound on the error rate, n = 100: f = 4 -> qbeta(0.95, 5, 96) = 0.0892 <= 0.10,
@@ -40,6 +44,7 @@ f = 5 -> qbeta(0.95, 6, 95) = 0.1023 > 0.10, so 4 misses allowed; the
 threshold is the 5th lowest positive score, 5. n = 200 negatives: 12 allowed
 (reference samplesize.max_failures(200, 0.10) = 12).
 """
+import csv
 import os
 import random
 import re
@@ -50,7 +55,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from conftest import (run, combined, data, report_path, report_text, same_report,
+from conftest import (run, combined, data, report_path, report_text, same_report, write_table,
                       reference_module, run_direct_rscript)
 
 SCRIPT = "jrc_dom_threshold.R"
@@ -78,7 +83,7 @@ class TestDomThreshold:
         args = demo_args()
         r = run(SCRIPT, *args)
         assert r.returncode == 0, combined(r)
-        same_report(r, "threshold", *args)
+        same_report(r, "threshold", *args, written_step=True)
 
     def test_tc_dom_thr_003_rule_matches_sample_size(self):
         ss = reference_module("samplesize")
@@ -166,7 +171,7 @@ class TestDomThreshold:
         md = report_text(r)
         assert "No threshold carries both guarantees on this calibration set" in md, md
         assert "<!-- jr-dom-threshold" not in md
-        same_report(r, "threshold", *args)
+        same_report(r, "threshold", *args, written_step=True)
 
     def test_tc_dom_thr_011_missing_and_non_numeric_left_out(self):
         r = run(SCRIPT, data("dom_messy.csv"), "--score", "distance", "--label", "label",
@@ -226,3 +231,31 @@ class TestDomThreshold:
         r = run_direct_rscript("repos/dom/R/jrc_dom_threshold.R", *demo_args())
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
+
+    def test_tc_dom_thr_020_printed_specificity_threshold_holds(self):
+        r = run(SCRIPT, data("demo_ecg_predictions.csv"), "--score", "af_score", "--label", "af",
+                "--patient", "patient_id", "--where", "role=calibration",
+                "--specificity-at-least", "0.90", "--boot", "0")
+        md = report_text(r)
+        shown = float(re.search(r"\*\*Certified threshold: positive if score >= (\S+?)\.\*\*", md).group(1))
+        handed = float(re.search(r"<!-- jr-dom-threshold: (\S+) -->", md).group(1))
+        assert shown == handed
+        with open(data("demo_ecg_predictions.csv")) as fh:
+            neg = [float(x["af_score"]) for x in csv.DictReader(fh)
+                   if x["role"] == "calibration" and x["af"] == "0"]
+        assert "At most 64 of 789 calibration negatives flagged." in md, md
+        assert sum(x >= shown for x in neg) == 64
+
+    def test_tc_dom_thr_021_printed_threshold_with_full_precision(self, tmp_path):
+        rnd = random.Random(3)
+        pos = [0.9999 + rnd.random() * 1e-9 for _ in range(100)]
+        neg = [0.9999 - rnd.random() * 1e-9 for _ in range(200)]
+        rows = [[f"p{i}", y, repr(x)] for i, (y, x) in
+                enumerate([(1, x) for x in pos] + [(0, x) for x in neg])]
+        p = write_table(tmp_path, "precise.csv", ["patient", "y", "score"], rows)
+        for flag, count in (("--sensitivity-at-least", lambda t: sum(x < t for x in pos) == 4),
+                            ("--specificity-at-least", lambda t: sum(x >= t for x in neg) == 12)):
+            md = report_text(run(SCRIPT, p, "--score", "score", "--label", "y",
+                                 "--patient", "patient", flag, "0.90", "--boot", "0"))
+            t = float(re.search(r"<!-- jr-dom-threshold: (\S+) -->", md).group(1))
+            assert count(t), (flag, t)

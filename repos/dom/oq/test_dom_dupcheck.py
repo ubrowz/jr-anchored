@@ -37,6 +37,7 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-DUP-019  Folder without usable files -> non-zero exit
   TC-DOM-DUP-020  --review not a whole number >= 0 -> non-zero exit
   TC-DOM-DUP-021  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+  TC-DOM-DUP-022  Training table with a stray quote -> stops, no report
 
 Scope (decided 2026-12-23): v1 has the ids and files checks only. The
 prototype's image, signal and vector similarity checks need unpinned
@@ -54,7 +55,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from conftest import run, combined, data, report_path, report_text, same_report, run_direct_rscript
+from conftest import run, combined, data, report_path, report_text, same_report, write_table, run_direct_rscript
 
 SCRIPT = "jrc_dom_dupcheck.R"
 TRAIN, EXT, SITEB = data("dup_files/train"), data("dup_files/external"), data("dup_files/siteB")
@@ -232,3 +233,11 @@ class TestDomDupcheck:
         r = run_direct_rscript("repos/dom/R/jrc_dom_dupcheck.R", "files", "--reference", TRAIN, "--test", EXT)
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
+
+    def test_tc_dom_dup_022_irregular_table_stops(self, tmp_path):
+        ref = write_table(tmp_path, "train.csv", ["patient_id", "probe"],
+                          [[f"p{i}", '5" probe' if i == 3 else "A"] for i in range(20)])
+        tst = write_table(tmp_path, "test.csv", ["patient_id"], [[f"p{i}"] for i in range(10, 15)])
+        r = run(SCRIPT, "ids", "--reference", ref, "--test", f"t={tst}", "--column", "patient_id")
+        assert r.returncode != 0
+        assert "line 5 has a stray" in combined(r) and "Report written" not in combined(r)

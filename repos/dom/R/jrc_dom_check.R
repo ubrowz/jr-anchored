@@ -19,11 +19,12 @@
 # Per subgroup the report gives the share passed, the error among passed and
 # among refused cases, the share of all errors refused, and with
 # --error-at-most whether the error among passed cases stays at most the
-# limit (exact one-sided Clopper-Pearson upper bound, made conservative over
-# patients with a cluster bootstrap). It flags:
+# limit (exact one-sided Clopper-Pearson upper bound on the number of
+# independent patients, never below the patient-cluster bootstrap bound). It
+# flags:
 #
 #   silent failure          passes >= 80 % of a subgroup, while the error
-#                           among passed cases is shown (exact lower bound)
+#                           among passed cases is shown (lower bound)
 #                           above 2 x the reference error and above the limit
 #   passes the wrong cases  the same, where the check refuses more than 20 %
 #   refuses the errors      refuses >= 20 %, refused cases >= 2 x as often
@@ -67,7 +68,7 @@
 # script prints "\u2013" for it (TC-DOM-CHK-010).
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -79,7 +80,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.0"
+SCRIPT_VERSION <- "1.1"
 SCRIPT <- "jrc_dom_check"
 
 SILENT_PASS <- 0.80
@@ -223,7 +224,7 @@ if (length(a$accept_values)) {
     cut <- if (low) vals[k + 1] else vals[length(vals) - k]
     basis <- sprintf("%s of the %d rows with %s pass", dom_pct(a$pass_share), length(vals), a$cut_on)
   }
-  rule <- list(text = sprintf("passes if %s %s %s", a$check, if (low) "<=" else ">=", dom_fmt_t(cut)),
+  rule <- list(text = sprintf("passes if %s %s %s", a$check, if (low) "<=" else ">=", dom_fmt_exact(cut)),
                basis = basis, numeric = TRUE)
   value <- if (low) x else -x                # oriented: higher = further from the domain
   accepted <- !is.na(value) & value <= (if (low) cut else -cut)
@@ -282,7 +283,7 @@ verdict <- function(r, limit) {
   if (r$upper <= limit) return("met")
   if (r$lower > limit) return("**not met**")
   need <- dom_zero_fail_minimum(limit, confidence)
-  if (r$n < need) sprintf("too few (< %d)", need) else "not shown"
+  if (r$n_ind < need) sprintf("too few (< %d%s)", need, if (r$n_ind < r$n) " patients" else "") else "not shown"
 }
 
 overall <- evaluate("all records", seq_len(nrow(items)))

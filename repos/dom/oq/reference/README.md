@@ -25,6 +25,19 @@ code on the same input as the R script and compares the results.
 
 ## Deliberate deviation
 
+- Several records per patient (decided 2026-12-24, v1.1): the prototype's
+  bounds use the number of records, softened only by a bootstrap that has no
+  width without errors and is too optimistic with few patients. In simulation
+  a claim whose true rate was exactly at the limit was called met in up to
+  35 % of cases instead of 5 %. The R scripts use the exact bound on the
+  number of independent patients. Parity tests use one record per patient;
+  TC-DOM-SUB-006/007/021/022/023 and TC-DOM-CHK-012/013/025 test the rule.
+- Specificity threshold (decided 2026-12-24, v1.1): the prototype prints the
+  threshold rounded onto a negative's own score, which that negative then
+  passes. The R script prints the next number on the safe side;
+  `same_report(..., written_step=True)` allows for the last digit, and
+  TC-DOM-THR-020/021 test that the printed value reproduces the certificate.
+
 - Profile claim status: the prototype marks "minimum only" from
   `samplesize.plan(...).n_minimum`, which is not monotone in n (claim 0.90
   expecting 0.95: proved at 89-90, not at 91-102 or 110-115, steadily from

@@ -229,12 +229,22 @@ def without_claim_status(md):
     return "\n".join(out)
 
 
-def same_report(result, tool, *args, claim_status_deviates=False):
+def without_written_step(md):
+    """Threshold only: the prototype prints a specificity threshold rounded onto
+    the negative's own score, which that score then passes; the R script prints
+    the next number on the safe side (2026-12-24). The fixtures have 4-decimal
+    scores, so that number is the score plus 0.000001."""
+    return re.sub(r"(-?\d+\.\d{4})01\b", lambda m: f"{float(m.group(1)):.6g}", md)
+
+
+def same_report(result, tool, *args, claim_status_deviates=False, written_step=False):
     """Assert the R report equals the reference report on the same arguments."""
     r_md = normalise(report_text(result))
     py_md = normalise(run_reference(tool, *args))
     if claim_status_deviates:
         r_md, py_md = without_claim_status(r_md), without_claim_status(py_md)
+    if written_step:
+        r_md = without_written_step(r_md)
     if r_md != py_md:
         import difflib
         diff = "\n".join(difflib.unified_diff(py_md.splitlines(), r_md.splitlines(),
@@ -248,3 +258,11 @@ def reference_module(name):
     if REFERENCE_DIR not in sys.path:
         sys.path.insert(0, REFERENCE_DIR)
     return importlib.import_module(f"jr_domain.{name}")
+
+
+def write_table(folder, name, header, rows, encoding="utf-8"):
+    """Write a small comma-separated table for one test; returns its path."""
+    p = os.path.join(str(folder), name)
+    with open(p, "w", encoding=encoding, newline="") as fh:
+        fh.write("\n".join([",".join(header)] + [",".join(str(v) for v in r) for r in rows]) + "\n")
+    return p

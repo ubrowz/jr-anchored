@@ -31,10 +31,10 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   defect, see reference/README.md)
   TC-DOM-CHK-011  Unknown correctness left out, missing check value counted
                   as refused, both noted; semicolon table; equals reference
-  TC-DOM-CHK-012  Patient-cluster bootstrap: 60 patients x 5 records, 12
-                  wrong on every record -> upper bound above the exact
-                  0.242, within 0.02 of an independent stdlib bootstrap
-  TC-DOM-CHK-013  --boot 0 -> exact upper bound 0.242; equals reference
+  TC-DOM-CHK-012  60 patients x 5 records, 12 wrong on every record -> the
+                  bound counts 60 patients: exact upper bound for 12/60, not
+                  below an independent stdlib bootstrap
+  TC-DOM-CHK-013  --boot 0 -> exact upper bound for 12/60
   TC-DOM-CHK-014  Table of other cuts: 8 rows, 100 % .. 50 % passed
   TC-DOM-CHK-015  No --dim -> "No subgroups were given"
   TC-DOM-CHK-016  No way to tell an error, or two -> non-zero exit
@@ -46,12 +46,15 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-CHK-022  --reference with no matching rows -> non-zero exit
   TC-DOM-CHK-023  File not found -> non-zero exit
   TC-DOM-CHK-024  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+  TC-DOM-CHK-025  2 patients x 50 records, no errors, claim error <= 0.05 ->
+                  "too few (< 59 patients)", upper bound 1 - 0.05^(1/2) = 0.776
+  TC-DOM-CHK-026  Irregular table (stray quote) -> stops, no report
 
 Numeric references: from the reference implementation (exact bounds by
 bisection on the binomial CDF; R uses qbeta). TC-008 "too few (< 59)": 0
 errors in n cases proves <= 0.05 when 1 - 0.05^(1/n) <= 0.05, first at
-n = 59 (58.4 -> 59). TC-012/013 exact upper bound for 60 / 300 errors:
-qbeta(0.95, 61, 240) = 0.242.
+n = 59 (58.4 -> 59). TC-012/013 exact upper bound for 12 / 60
+patients: qbeta(0.95, 13, 48).
 """
 import random
 import re
@@ -64,7 +67,7 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 from conftest import (run, combined, data, report_path, report_text, same_report,
-                      run_direct_rscript, REFERENCE_DIR)
+                      run_direct_rscript, REFERENCE_DIR, reference_module, write_table)
 
 SCRIPT = "jrc_dom_check.R"
 
@@ -201,7 +204,7 @@ class TestDomCheck:
         assert "Note: 5 records \u2014 check value missing (counted as refused)." in md
         same_report(r, "domaincheck", *args)
 
-    def test_tc_dom_chk_012_cluster_bootstrap(self):
+    def test_tc_dom_chk_012_bounds_count_patients(self):
         md = report_text(run(SCRIPT, data("dom_check_clustered.csv"), "--correct", "correct",
                              "--patient", "patient", "--check", "distance", "--in-domain", "low",
                              "--cut", "2"))
@@ -224,14 +227,17 @@ class TestDomCheck:
                        for d in (rnd.choices(kn, k=len(kn)) for _ in range(20000)))
         pos = 0.05 * (len(rates) - 1)
         lo = rates[int(pos)] + (pos - int(pos)) * (rates[int(pos) + 1] - rates[int(pos)])
-        assert abs(up - (1 - lo)) <= 0.02, (up, 1 - lo)
+        # 60 patients at the observed rate: 12 of 60 (reference: bisection)
+        exact = reference_module("samplesize").upper_bound(12, 60, 0.95)
+        assert up >= exact - 0.0005 and up >= 1 - lo - 0.02, (up, exact, 1 - lo)
+        assert abs(up - max(exact, 1 - lo)) <= 0.02, (up, exact, 1 - lo)
 
-    def test_tc_dom_chk_013_exact_only_with_boot_zero(self):
+    def test_tc_dom_chk_013_boot_zero_still_counts_patients(self):
         args = [data("dom_check_clustered.csv"), "--correct", "correct", "--patient", "patient",
                 "--check", "distance", "--in-domain", "low", "--cut", "2", "--boot", "0"]
         r = run(SCRIPT, *args)
-        assert "| passed | 300 | 60 | 20.0% | 0.242 |" in report_text(r)
-        same_report(r, "domaincheck", *args)
+        exact = reference_module("samplesize").upper_bound(12, 60, 0.95)
+        assert f"| passed | 300 | 60 | 20.0% | {exact:.3f} |" in report_text(r)
 
     def test_tc_dom_chk_014_table_of_other_cuts(self):
         md = report_text(run(SCRIPT, *sites_args("--correct", "correct", "--check", "distance",
@@ -298,3 +304,18 @@ class TestDomCheck:
         r = run_direct_rscript("repos/dom/R/jrc_dom_check.R", *demo_args())
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
+
+    def test_tc_dom_chk_025_two_patients_prove_nothing(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["patient", "ok", "qc", "site"],
+                        [[f"p{i % 2}", 1, "pass", "A"] for i in range(100)])
+        md = report_text(run(SCRIPT, p, "--correct", "ok", "--check", "qc", "--accept-values", "pass",
+                             "--patient", "patient", "--dim", "site", "--error-at-most", "0.05"))
+        assert "| passed | 100 | 0 | 0.0% | 0.776 |" in md, md
+        assert level_row(md, "site", "A")[-1] == "too few (< 59 patients)"
+
+    def test_tc_dom_chk_026_irregular_table_stops(self, tmp_path):
+        rows = [[f"p{i}", 1, "pass", '5" probe' if i == 5 else "A"] for i in range(60)]
+        p = write_table(tmp_path, "t.csv", ["patient", "ok", "qc", "site"], rows)
+        r = run(SCRIPT, p, "--correct", "ok", "--check", "qc", "--accept-values", "pass")
+        assert r.returncode != 0
+        assert "line 7 has a stray" in combined(r) and "Report written" not in combined(r)

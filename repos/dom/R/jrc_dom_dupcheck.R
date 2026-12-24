@@ -40,7 +40,7 @@
 # folder (jrrun does not run scripts in the caller's folder).
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -52,7 +52,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.0"
+SCRIPT_VERSION <- "1.1"
 SCRIPT <- "jrc_dom_dupcheck"
 
 # ---------------------------------------------------------------------------

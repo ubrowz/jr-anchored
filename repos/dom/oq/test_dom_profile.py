@@ -48,6 +48,7 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-PRO-024  Failure-rate claim <= 0.05 expecting 0.01 -> floor 59
                   (0 failures in 59 proves <= 0.05), planned size from the
                   reference plan
+  TC-DOM-PRO-025  Irregular table (trailing commas) -> stops, no report
 
 Claim status (deviation from the prototype, decided 2026-12-23): the
 prototype's "minimum only" used samplesize.plan n_minimum (89 for 0.90 /
@@ -71,7 +72,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from conftest import (run, combined, data, report_path, report_text, same_report,
+from conftest import (run, combined, data, report_path, report_text, same_report, write_table,
                       reference_module, run_direct_rscript)
 
 SCRIPT = "jrc_dom_profile.R"
@@ -277,3 +278,10 @@ class TestDomProfile:
         expect = {f"g{n}": ("enough" if n >= planned else "underpowered" if n >= 59 else "cannot prove")
                   for n in (28, 29, 95, 202, 203)}
         assert status == expect, (status, expect)
+
+    def test_tc_dom_pro_025_irregular_table_stops(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["patient", "site"], [[f"p{i}", "A", ""] for i in range(20)])
+        r = run(SCRIPT, p, "--patient", "patient", "--dim", "site")
+        assert r.returncode != 0
+        assert "line 2 has 3 fields, but the header has 2" in combined(r)
+        assert "Report written" not in combined(r)

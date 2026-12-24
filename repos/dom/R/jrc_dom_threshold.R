@@ -53,6 +53,9 @@
 #                   qbeta(C, f+1, n-f) <= 1 - L, n = independent cases
 #   sensitivity     threshold = (f*+1)-th lowest positive score
 #   specificity     threshold just above the (f*+1)-th highest negative score
+#   written value   the shortest number on the safe side of that position that
+#                   decides every calibration case the same way, so that the
+#                   printed threshold can be frozen as it stands
 #   confidence of a nearby threshold with j errors = P(Binom(n, 1-L) > j)
 #   stability       5th-95th percentile (type 6) of the certified threshold
 #                   over B patient-cluster resamples (fixed seed 0)
@@ -62,7 +65,7 @@
 #   JR Anchored, Operating-domain guideline for AI in medical devices, stage 2.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -74,7 +77,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.0"
+SCRIPT_VERSION <- "1.1"
 SCRIPT <- "jrc_dom_threshold"
 
 # ---------------------------------------------------------------------------
@@ -162,6 +165,13 @@ side_threshold <- function(sorted, allowed, which) {
   if (which == "sens") x else dom_next_up(x)
 }
 
+# The same, as a number that can be written down and typed over without
+# changing the decision on any calibration case.
+written_threshold <- function(sorted, allowed, which) {
+  if (allowed < 0 || allowed >= length(sorted)) return(NA_real_)
+  dom_writable_threshold(sorted[allowed + 1], which, cases$score)
+}
+
 make_side <- function(which, limit) {
   want_pos <- which == "sens"
   sel <- cases[cases$positive == want_pos, , drop = FALSE]
@@ -175,10 +185,11 @@ make_side <- function(which, limit) {
   cands <- lapply(js, function(j) {
     tags <- c(if (j == allowed) "**certified**", if (j == point) "calibration estimate = limit")
     list(tag = paste(tags, collapse = ", "), j = j,
-         t = side_threshold(sorted, j, which), conf = confidence_of(j, n_eff, limit))
+         t = written_threshold(sorted, j, which), conf = confidence_of(j, n_eff, limit))
   })
   list(which = which, limit = limit, n_records = n_rec, n_patients = n_pat,
-       allowed = allowed, threshold = side_threshold(sorted, allowed, which),
+       allowed = allowed, threshold = written_threshold(sorted, allowed, which),
+       position = side_threshold(sorted, allowed, which),
        needed = dom_zero_miss_minimum(limit, confidence), candidates = cands)
 }
 
@@ -259,7 +270,7 @@ for (s in sides) {
                    cap1(cls), err, what, what, dom_g(s$limit)),
            "| --- | --- | --- | --- | --- |")
   for (cd in s$candidates) {
-    out <- c(out, sprintf("| %s | %d | %s | %.3f | %s |", cd$tag, cd$j, dom_fmt_t(tu(cd$t)),
+    out <- c(out, sprintf("| %s | %d | %s | %.3f | %s |", cd$tag, cd$j, dom_fmt_exact(tu(cd$t)),
                           (s$n_records - cd$j) / s$n_records, dom_pct(cd$conf)))
   }
   out <- c(out, "")
@@ -283,14 +294,14 @@ chosen <- NA_real_
 if (!is.null(sens) && !is.null(spec)) {
   if (is.na(sens$threshold) || is.na(spec$threshold)) {
     out <- c(out, "Both guarantees cannot be given: see above. Collect more calibration cases first.")
-  } else if (spec$threshold <= sens$threshold) {
+  } else if (spec$position <= sens$position) {
     chosen <- sens$threshold
     lohi <- sort(c(tu(spec$threshold), tu(sens$threshold)))
     out <- c(out, sprintf("Thresholds from %s to %s carry both guarantees. Use **%s** to favour specificity, or the other end to favour sensitivity; write the choice in the plan before the validation data are opened.",
-                          dom_fmt_t(lohi[1]), dom_fmt_t(lohi[2]), dom_threshold_text(data, chosen)))
+                          dom_fmt_exact(lohi[1]), dom_fmt_exact(lohi[2]), dom_threshold_text(data, chosen)))
   } else {
     out <- c(out, sprintf("No threshold carries both guarantees on this calibration set: the threshold needed for sensitivity (%s) gives too many false alarms. Lower one of the limits, improve the model, or narrow the domain.",
-                          dom_fmt_t(tu(sens$threshold))))
+                          dom_fmt_exact(tu(sens$threshold))))
   }
 } else {
   s <- if (!is.null(sens)) sens else spec
@@ -316,7 +327,7 @@ out <- c(out, "## What this certificate does not show", "",
   "")
 
 # Machine-readable line for the GUI (stage 2 -> stage 4 hand-over).
-if (!is.na(chosen)) out <- c(out, sprintf("<!-- jr-dom-threshold: %.15g -->", tu(chosen)), "")
+if (!is.na(chosen)) out <- c(out, sprintf("<!-- jr-dom-threshold: %s -->", dom_fmt_exact(tu(chosen))), "")
 
 path <- dom_write_report(out, SCRIPT)
 cat(out, sep = "\n")

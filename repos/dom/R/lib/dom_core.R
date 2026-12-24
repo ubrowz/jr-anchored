@@ -10,10 +10,11 @@
 #     positive". With --lower-is-positive the score is negated on input and
 #     negated back for display (dom_to_table_units).
 #   - A case is flagged positive when oriented score >= threshold.
-#   - Bounds are one-sided exact Clopper-Pearson at the stated confidence.
+#   - Bounds are one-sided exact Clopper-Pearson at the stated confidence, on
+#     the number of independent patients when patients have several records.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 DOM_MISSING <- c("", "nan", "na", "n/a", "none", "null", "?", "-")
 DOM_POSITIVE_WORDS <- c("1", "true", "yes", "y", "pos", "positive")
@@ -33,6 +34,15 @@ dom_stop <- function(msg) stop(msg, call. = FALSE)
 
 # Python f"{x:.6g}" and f"{x:.3f}" equivalents.
 dom_fmt_t <- function(x) sprintf("%.6g", x)
+# The shortest text that reads back as exactly x: for a frozen threshold or cut,
+# where a rounded value could decide a case differently.
+dom_fmt_exact <- function(x) {
+  for (d in 6:17) {
+    s <- sprintf("%.*g", d, x)
+    if (identical(as.numeric(s), as.numeric(x))) return(s)
+  }
+  s
+}
 dom_p3 <- function(x) if (is.null(x) || is.na(x)) "\u2013" else sprintf("%.3f", x)
 dom_pct <- function(x, digits = 0) {
   # Python f"{x:.0%}" formats x*100 with C rounding, as sprintf does.
@@ -62,25 +72,91 @@ dom_normalise_number <- function(v) {
 
 dom_normalise <- function(v) tolower(dom_normalise_number(trimws(v)))
 
+# Check that a delimited text file is complete and regular before it is parsed.
+# utils::read.table only warns, or says nothing, on a character that is not
+# UTF-8, a stray quote or a trailing delimiter, and then returns part of the
+# rows or shifted columns. Stops with the line number; returns the number of
+# data records.
+dom_check_table <- function(path, lines, sep) {
+  bad <- which(!validUTF8(lines))
+  if (length(bad)) {
+    dom_stop(sprintf("%s: line %d has a character that is not UTF-8. Save the file as 'CSV UTF-8' and run again.",
+                     path, bad[1]))
+  }
+  at <- which(!grepl("^ *$", lines, useBytes = TRUE))       # blank lines are skipped
+  rec <- lines[at]
+  # One field: "quoted, with "" for a quote", or text without quotes. ws: space
+  # around a quoted field.
+  q <- if (sep == "\t") "\\t" else paste0("[", sep, "]")
+  not_q <- if (sep == "\t") "[^\"\\t]*+" else paste0("[^\"", sep, "]*+")
+  body <- "\"[^\"]*+(?:\"\"[^\"]*+)*+"
+  field <- paste0("(?: *+", body, "\" *+|", not_q, ")")
+  whole <- paste0("^(?:", field, q, ")*+", field, "$")
+  open <- paste0("^(?:", field, q, ")*+ *+", body, "$")     # ends inside a quoted field
+  is_whole <- function(x) grepl(whole, x, perl = TRUE, useBytes = TRUE)
+  ok <- is_whole(rec)
+  drop <- rep(FALSE, length(rec))
+  k <- 1L
+  while (!is.na(k) && k <= length(rec)) {
+    if (ok[k] || drop[k]) {
+      nxt <- which(!ok & !drop)
+      k <- nxt[nxt > k][1]
+      next
+    }
+    # a quoted field may contain line breaks: add lines until it closes
+    r <- rec[k]; m <- k
+    while (!is_whole(r) && m < length(rec) && grepl(open, r, perl = TRUE, useBytes = TRUE)) {
+      m <- m + 1L
+      r <- paste(r, rec[m], sep = "\n")
+    }
+    if (!is_whole(r)) {
+      dom_stop(sprintf("%s: line %d has a stray or unclosed double quote. Remove it, or write the value as \"...\" with every quote inside it doubled.",
+                       path, at[k]))
+    }
+    rec[k] <- r; ok[k] <- TRUE
+    if (m > k) drop[(k + 1L):m] <- TRUE
+  }
+  rec <- rec[!drop]; at <- at[!drop]
+  bare <- gsub(paste0(body, "\""), "", rec, perl = TRUE, useBytes = TRUE)
+  n_fields <- nchar(gsub(paste0("[^", if (sep == "\t") "\t" else sep, "]"), "", bare, useBytes = TRUE),
+                    type = "bytes") + 1L
+  off <- which(n_fields != n_fields[1])
+  if (length(off)) {
+    dom_stop(sprintf("%s: line %d has %d fields, but the header has %d (%d such lines). Check for a trailing or missing delimiter.",
+                     path, at[off[1]], n_fields[off[1]], n_fields[1], length(off)))
+  }
+  length(rec) - 1L
+}
+
 # Read CSV, TSV, semicolon- or pipe-separated text; every column as text.
 # The delimiter is the candidate that occurs most often in the header line.
+# A file that cannot be read completely stops the script.
 dom_read_table <- function(path) {
   if (!file.exists(path)) dom_stop(paste("File not found:", path))
-  first <- readLines(path, n = 1, warn = FALSE, encoding = "UTF-8")
-  if (length(first) == 0) dom_stop(paste("The file is empty:", path))
-  first <- sub("^\ufeff", "", first)
+  if (any(readBin(path, "raw", n = file.size(path)) == as.raw(0))) {
+    dom_stop(sprintf("%s: not a plain text file (it may be UTF-16 or a spreadsheet). Save it as 'CSV UTF-8' and run again.", path))
+  }
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  if (length(lines) == 0) dom_stop(paste("The file is empty:", path))
+  if (validUTF8(lines[1])) lines[1] <- sub("^\ufeff", "", lines[1])
+  first <- lines[1]
   cands <- c(",", ";", "\t", "|")
-  counts <- vapply(cands, function(d) lengths(regmatches(first, gregexpr(d, first, fixed = TRUE))), 0L)
+  counts <- vapply(cands, function(d) lengths(regmatches(first, gregexpr(d, first, fixed = TRUE, useBytes = TRUE))), 0L)
   sep <- if (max(counts) == 0) "," else cands[which.max(counts)]
+  n_records <- dom_check_table(path, lines, sep)
+  cannot <- function(e) dom_stop(paste("Cannot read", path, ":", conditionMessage(e)))
   df <- tryCatch(
     utils::read.table(path, header = TRUE, sep = sep, quote = "\"",
                       colClasses = "character", check.names = FALSE,
                       na.strings = character(0), comment.char = "",
                       strip.white = TRUE, fileEncoding = "UTF-8-BOM",
                       blank.lines.skip = TRUE),
-    error = function(e) dom_stop(paste("Cannot read", path, ":", conditionMessage(e))))
+    error = cannot, warning = cannot)
+  if (nrow(df) != n_records) {
+    dom_stop(sprintf("%s: read %d of %d records; the file is not a regular table.", path, nrow(df), n_records))
+  }
   names(df) <- trimws(names(df))
-  for (c in names(df)) df[[c]] <- dom_clean(df[[c]])
+  for (j in seq_along(df)) df[[j]] <- dom_clean(df[[j]])
   df
 }
 
@@ -146,8 +222,8 @@ dom_read_predictions <- function(path, score, label, positive = NULL,
 
 dom_to_table_units <- function(data, t) if (data$lower_is_positive) -t else t
 dom_threshold_text <- function(data, t) {
-  if (data$lower_is_positive) paste("positive if score <=", dom_fmt_t(-t))
-  else paste("positive if score >=", dom_fmt_t(t))
+  if (data$lower_is_positive) paste("positive if score <=", dom_fmt_exact(-t))
+  else paste("positive if score >=", dom_fmt_exact(t))
 }
 
 # Next representable double above x (C nextafter(x, +Inf)), for x finite.
@@ -157,6 +233,29 @@ dom_next_up <- function(x) {
   if (x > 0) return(x + 2^(e - 52))
   # x < 0: moving toward zero; at an exact power of two the spacing halves
   if (abs(x) == 2^e) x + 2^(e - 53) else x + 2^(e - 52)
+}
+
+# A threshold that can be written down: the shortest number (6 to 17 digits) on
+# the safe side of the certified position x that decides every score in
+# `scores` in the same way. x is an observed score (oriented units).
+#   "sens"  t <= x: the case at x is still flagged
+#   "spec"  t >  x: the case at x is not flagged
+# Moving to the safe side cannot weaken the guarantee: a lower threshold never
+# lowers sensitivity, a higher one never lowers specificity.
+dom_writable_threshold <- function(x, which, scores) {
+  sens <- which == "sens"
+  exact <- if (sens) x else dom_next_up(x)
+  if (!is.finite(x)) return(exact)
+  n_flagged <- sum(scores >= exact)
+  safe <- function(t) (if (sens) t <= x else t > x) && sum(scores >= t) == n_flagged
+  for (d in 6:17) {
+    t <- as.numeric(sprintf("%.*g", d, x))
+    if (safe(t)) return(t)
+    unit <- 10^((if (x == 0) 0 else floor(log10(abs(x)))) - d + 1)
+    t <- as.numeric(sprintf("%.*g", d, if (sens) t - unit else t + unit))
+    if (safe(t)) return(t)
+  }
+  exact
 }
 
 # ---------------------------------------------------------------------------
@@ -273,19 +372,36 @@ dom_cluster_lower <- function(success, patient, confidence, boot, seed = 0) {
   unname(stats::quantile(r, 1 - confidence, type = 7))
 }
 
-# A rate with exact bounds; the decision bound is the lower of exact and
-# bootstrap (more conservative).
+# Number of independent cases behind records of these patients (Kish):
+# (sum m)^2 / sum(m^2) for m records per patient. The number of patients when
+# all have equally many records, fewer when they do not, and the number of
+# records when every patient has one.
+dom_n_independent <- function(patient) {
+  m <- as.numeric(table(patient))
+  if (all(m == 1)) length(patient) else sum(m)^2 / sum(m^2)
+}
+
+# A rate with one-sided bounds. Records of one patient are not independent, so
+# both decision bounds are exact Clopper-Pearson bounds at the observed rate
+# with n = independent cases, not records: the rule that holds even if all
+# records of a patient agree. The lower one is also never above the
+# patient-cluster bootstrap bound, which by itself is too optimistic with few
+# patients and has no width at all without errors.
+#   lower, upper  decision bounds;  n_ind  independent cases behind them
+#   exact_lower   the bound that would treat every record as independent
 dom_proportion <- function(success, patient, confidence = 0.95, boot = 2000, seed = 0) {
   n <- length(success)
   if (n == 0) {
     return(list(k = 0, n = 0, lower = NA_real_, upper = NA_real_,
-                exact_lower = NA_real_, boot_lower = NA_real_, est = NA_real_))
+                exact_lower = NA_real_, boot_lower = NA_real_, est = NA_real_, n_ind = 0))
   }
   k <- sum(success)
-  lo <- dom_lower_bound(k, n, confidence); hi <- dom_upper_bound(k, n, confidence)
+  m <- dom_n_independent(patient)
+  km <- if (k == n) m else k * (m / n)
+  lo <- dom_lower_bound(km, m, confidence); hi <- dom_upper_bound(km, m, confidence)
   b <- dom_cluster_lower(success, patient, confidence, boot, seed)
   list(k = k, n = n, lower = if (is.na(b)) lo else min(lo, b), upper = hi,
-       exact_lower = lo, boot_lower = b, est = k / n)
+       exact_lower = dom_lower_bound(k, n, confidence), boot_lower = b, est = k / n, n_ind = m)
 }
 
 # which = "sens" (positives flagged) or "spec" (negatives not flagged)
@@ -295,17 +411,16 @@ dom_rate <- function(cases, t, which, confidence = 0.95, boot = 2000, seed = 0) 
   dom_proportion((sel$score >= t) == want_pos, sel$patient, confidence, boot, seed)
 }
 
-# Error share; the decision bound is the UPPER one, made conservative over
-# patients.
+# Error share; the decision bound is the UPPER one. Both bounds count patients.
 dom_error_rate <- function(is_error, patient, confidence = 0.95, boot = 2000, seed = 0) {
   r <- dom_proportion(!is_error, patient, confidence, boot, seed)
   if (r$n == 0) {
     return(list(k = 0, n = 0, upper = NA_real_, lower = NA_real_,
-                boot_upper = NA_real_, est = NA_real_))
+                boot_upper = NA_real_, est = NA_real_, n_ind = 0))
   }
   list(k = r$n - r$k, n = r$n, upper = 1 - r$lower, lower = 1 - r$upper,
        boot_upper = if (is.na(r$boot_lower)) NA_real_ else 1 - r$boot_lower,
-       est = (r$n - r$k) / r$n)
+       est = (r$n - r$k) / r$n, n_ind = r$n_ind)
 }
 
 # Mann-Whitney AUROC with mid-ranks; NA without both classes.

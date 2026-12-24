@@ -475,7 +475,7 @@ def tool_threshold(expert):
             for k in ("dsg_thr", "dck_thr"):
                 st.session_state[k] = float(m.group(1))
     if "dom_frozen_threshold" in st.session_state:
-        st.success(f"Frozen threshold for stage 4: **{st.session_state['dom_frozen_threshold']:.6g}**")
+        st.success(f"Frozen threshold for stage 4: **{st.session_state['dom_frozen_threshold']!r}**")
     _show("dth_res")
 
 
@@ -541,7 +541,7 @@ def tool_subgroups(expert):
     a, b, c = st.columns(3)
     with a:
         st.session_state.setdefault("dsg_thr", _frozen())
-        thr = st.number_input("Frozen threshold (from the certificate)", format="%.6g", key="dsg_thr",
+        thr = st.number_input("Frozen threshold (from the certificate)", format="%.15g", key="dsg_thr",
                               help="Filled in when a threshold was certified in this session.")
     with b:
         sens = _claim("Sensitivity at least", "dsg_sens")
@@ -555,10 +555,10 @@ def tool_subgroups(expert):
         a, b = st.columns(2)
         conf = a.number_input("Confidence (one-sided)", 0.80, 0.999, 0.95, 0.005, format="%.3f",
                               key="dsg_conf")
-        boot = b.number_input("Cluster bootstrap resamples (0: exact bounds only)", 0, 20000, 2000, 100,
+        boot = b.number_input("Cluster bootstrap resamples (0: skip)", 0, 20000, 2000, 100,
                               key="dsg_boot")
     if st.button("▶  Make the report", type="primary", key="dsg_go"):
-        argv = _add([t["path"], "--score", score, "--label", label, "--threshold", f"{thr:.15g}"],
+        argv = _add([t["path"], "--score", score, "--label", label, "--threshold", repr(float(thr))],
                     ("--positive", pos), ("--patient", patient), ("--lower-is-positive", lower),
                     ("--where", where), ("--sensitivity-at-least", sens), ("--specificity-at-least", spec),
                     ("--dim", dims), ("--confidence", conf), ("--boot", int(boot)))
@@ -590,9 +590,9 @@ def tool_check(expert):
             pos = _values("Positive values", info, lb, "dck_pos")
         with d:
             st.session_state.setdefault("dck_thr", _frozen())
-            thr = st.number_input("Frozen threshold", format="%.6g", key="dck_thr")
+            thr = st.number_input("Frozen threshold", format="%.15g", key="dck_thr")
         lower = st.checkbox("A lower score means positive", key="dck_lower")
-        _add(argv, ("--score", sc), ("--label", lb), ("--positive", pos), ("--threshold", f"{thr:.15g}"),
+        _add(argv, ("--score", sc), ("--label", lb), ("--positive", pos), ("--threshold", repr(float(thr))),
              ("--lower-is-positive", lower))
     elif how.startswith("the model"):
         a, b = st.columns(2)
@@ -630,8 +630,8 @@ def tool_check(expert):
         _add(argv, ("--check", chk), ("--in-domain", "low" if ind.startswith("low") else "high"))
         with c:
             if cutmode == "a fixed value":
-                cut = st.number_input("Cut", value=1.0, format="%.6g", key="dck_cut")
-                _add(argv, ("--cut", f"{cut:.15g}"))
+                cut = st.number_input("Cut", value=1.0, format="%.15g", key="dck_cut")
+                _add(argv, ("--cut", repr(float(cut))))
             else:
                 share = st.number_input("Share of those rows that passes", 0.5, 1.0, 0.95, 0.01,
                                         key="dck_share")
@@ -664,7 +664,7 @@ def tool_check(expert):
         a, b = st.columns(2)
         conf = a.number_input("Confidence (one-sided)", 0.80, 0.999, 0.95, 0.005, format="%.3f",
                               key="dck_conf")
-        boot = b.number_input("Cluster bootstrap resamples (0: exact bounds only)", 0, 20000, 2000, 100,
+        boot = b.number_input("Cluster bootstrap resamples (0: skip)", 0, 20000, 2000, 100,
                               key="dck_boot")
     if st.button("▶  Evaluate the check", type="primary", key="dck_go", disabled=not ready):
         _add(argv, ("--patient", patient), ("--where", where), ("--reference", ref[0] if ref else None),

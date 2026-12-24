@@ -16,12 +16,10 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   70/100, not shown (~558 needed) 93/100, not shown
                   (estimate <= limit) 88/100, too few 27/28 (left out of the
                   summary); equals reference
-  TC-DOM-SUB-006  Patient-cluster bootstrap: 60 AF patients x 5 records, 12
-                  patients missed on every record -> bootstrap bound below the
-                  exact bound, marked, and within 0.02 of an independent
-                  stdlib bootstrap (20 000 resamples)
-  TC-DOM-SUB-007  --boot 0 on the same data -> exact bound 0.758, no mark,
-                  equals reference
+  TC-DOM-SUB-006  60 AF patients x 5 records, 12 patients missed on every
+                  record -> the bound counts 60 patients: exact bound for
+                  48/60, not above an independent stdlib bootstrap
+  TC-DOM-SUB-007  --boot 0 on the same data -> exact bound for 48/60
   TC-DOM-SUB-008  Numeric bands age=population:50,70 -> levels <50, 50 to <70,
                   >=70 in numeric order, dimension heading text
   TC-DOM-SUB-009  Missing dimension values -> "(missing)" level, listed last
@@ -32,6 +30,17 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-SUB-014  --dim with an unknown dimension -> non-zero exit
   TC-DOM-SUB-015  File not found -> non-zero exit
   TC-DOM-SUB-016  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
+  TC-DOM-SUB-017  A character that is not UTF-8 -> stops, names the line
+  TC-DOM-SUB-018  One stray double quote, and two -> stops, names the line
+  TC-DOM-SUB-019  A trailing comma on every data row -> stops
+  TC-DOM-SUB-020  Quoted comma, doubled quote, line break in a field, blank
+                  line, BOM and CRLF -> all records read
+  TC-DOM-SUB-021  2 patients x 50 records, no errors -> "too few", bound
+                  0.05^(1/2) = 0.224, never "met"
+  TC-DOM-SUB-022  1 of 4 patients missed on all 25 records -> not "not met"
+  TC-DOM-SUB-023  300 simulated subgroups of 40 patients x 10 correlated
+                  records, true sensitivity exactly at the limit -> at most
+                  8 % called met and at most 8 % called not met (nominal 5 %)
 
 Numeric references: exact bounds and verdicts from the reference (Clopper-
 Pearson by bisection on the binomial CDF; the R script uses qbeta).
@@ -48,7 +57,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from conftest import (run, combined, data, report_path, report_text, same_report,
+from conftest import (run, combined, data, report_path, report_text, same_report, write_table, reference_module,
                       run_direct_rscript)
 
 SCRIPT = "jrc_dom_subgroups.R"
@@ -122,17 +131,19 @@ class TestDomSubgroups:
         assert "| toofew | 78 | 28 |" in md                          # listed per dimension
         same_report(r, "subgroups", *args)
 
-    def test_tc_dom_sub_006_cluster_bootstrap(self):
+    def test_tc_dom_sub_006_bounds_count_patients(self):
         r = run(SCRIPT, data("dom_clustered.csv"), "--score", "score", "--label", "y",
                 "--patient", "patient", "--threshold", "0.5", "--sensitivity-at-least", "0.70")
         md = report_text(r)
         row = summary_row(md, "**all records**")
         assert row[2] == "240 / 300 = 0.800", row
         assert row[3].endswith("\u1d47"), row
-        r_boot = float(row[3].rstrip("\u1d47"))
-        assert r_boot < 0.758
-        assert "Bounds marked \u1d47 come from the patient-cluster bootstrap" in md
-        # independent stdlib bootstrap over patients (20 000 resamples)
+        low = float(row[3].rstrip("\u1d47"))
+        assert "Bounds marked \u1d47 count patients, not records" in md
+        # 60 patients at the observed rate: 48 of 60 (reference: bisection)
+        exact = reference_module("samplesize").lower_bound(48, 60, 0.95)
+        assert low <= exact + 0.0005, (low, exact)
+        # never above an independent stdlib bootstrap over patients (20 000 resamples)
         per = {}
         with open(data("dom_clustered.csv")) as fh:
             next(fh)
@@ -149,19 +160,16 @@ class TestDomSubgroups:
             d = rnd.choices(kn, k=len(kn))
             rates.append(sum(a for a, _ in d) / sum(b for _, b in d))
         rates.sort()
-        pos = 0.05 * (len(rates) - 1)                  # linear (type 7) quantile
-        lo = rates[int(pos)] + (pos - int(pos)) * (rates[int(pos) + 1] - rates[int(pos)])
-        assert abs(r_boot - lo) <= 0.02, (r_boot, lo)
+        boot = rates[int(0.05 * (len(rates) - 1))]
+        assert low <= boot + 0.02, (low, boot)
+        assert abs(low - min(exact, boot)) <= 0.02, (low, exact, boot)
 
-    def test_tc_dom_sub_007_exact_only_with_boot_zero(self):
-        args = [data("dom_clustered.csv"), "--score", "score", "--label", "y",
+    def test_tc_dom_sub_007_boot_zero_still_counts_patients(self):
+        r = run(SCRIPT, data("dom_clustered.csv"), "--score", "score", "--label", "y",
                 "--patient", "patient", "--threshold", "0.5", "--sensitivity-at-least", "0.70",
-                "--boot", "0"]
-        r = run(SCRIPT, *args)
-        md = report_text(r)
-        assert summary_row(md, "**all records**")[3] == "0.758"
-        assert "\u1d47" not in md
-        same_report(r, "subgroups", *args)
+                "--boot", "0")
+        exact = reference_module("samplesize").lower_bound(48, 60, 0.95)
+        assert summary_row(report_text(r), "**all records**")[3] == f"{exact:.3f}\u1d47"
 
     def test_tc_dom_sub_008_numeric_bands(self):
         md = report_text(run(SCRIPT, *demo_args()))
@@ -223,3 +231,69 @@ class TestDomSubgroups:
         r = run_direct_rscript("repos/dom/R/jrc_dom_subgroups.R", *demo_args())
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
+
+    ARGS = ["--score", "score", "--label", "y", "--threshold", "0.5",
+            "--sensitivity-at-least", "0.90", "--dim", "site"]
+    HEAD = ["patient", "score", "y", "site"]
+
+    def _rows(self, n=60):
+        return [[f"p{i}", 0.9 if i % 2 else 0.1, i % 2, "A"] for i in range(n)]
+
+    def _stops(self, path, text):
+        r = run(SCRIPT, path, *self.ARGS)
+        assert r.returncode != 0
+        assert text in combined(r), combined(r)
+        assert "Report written" not in combined(r)
+
+    def test_tc_dom_sub_017_not_utf8(self, tmp_path):
+        rows = self._rows()
+        rows[29][3] = "Z\u00fcrich"
+        self._stops(write_table(tmp_path, "t.csv", self.HEAD, rows, encoding="cp1252"),
+                    "line 31 has a character that is not UTF-8")
+
+    def test_tc_dom_sub_018_stray_quotes(self, tmp_path):
+        rows = self._rows()
+        rows[9][3] = '5" probe'
+        self._stops(write_table(tmp_path, "one.csv", self.HEAD, rows), "line 11 has a stray")
+        rows[39][3] = '5" probe'
+        self._stops(write_table(tmp_path, "two.csv", self.HEAD, rows), "line 11 has a stray")
+
+    def test_tc_dom_sub_019_trailing_comma(self, tmp_path):
+        rows = [row + [""] for row in self._rows()]
+        self._stops(write_table(tmp_path, "t.csv", self.HEAD, rows), "line 2 has 5 fields, but the header has 4")
+
+    def test_tc_dom_sub_020_regular_csv_is_read_completely(self, tmp_path):
+        p = tmp_path / "t.csv"
+        p.write_bytes(('\ufeffpatient,score,y,site\r\np1,0.9,1,"Boston, MA"\r\np2,0.8,1,"5"" probe"\r\n'
+                       'p3,0.1,0,"two\r\nlines"\r\n\r\np4,0.7,1,Z\u00fcrich\r\n').encode("utf-8"))
+        md = report_text(run(SCRIPT, p, *self.ARGS))
+        assert "| Records | 4 |" in md, md
+        for level in ("Boston, MA", '5" probe', "two lines", "Z\u00fcrich"):
+            assert f"| {level} | 1 |" in md, md
+
+    def test_tc_dom_sub_021_two_patients_prove_nothing(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", self.HEAD, [[f"p{i % 2}", 0.9, 1, "A"] for i in range(100)])
+        row = summary_row(report_text(run(SCRIPT, p, *self.ARGS, "--patient", "patient")), "**all records**")
+        assert row[3] == "0.224\u1d47" and row[4] == "too few (< 29 patients)", row
+
+    def test_tc_dom_sub_022_one_patient_does_not_condemn(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", self.HEAD,
+                        [[f"p{i % 4}", 0.1 if i % 4 == 0 else 0.9, 1, "A"] for i in range(100)])
+        md = report_text(run(SCRIPT, p, *self.ARGS, "--patient", "patient"))
+        row = summary_row(md, "**all records**")
+        assert row[2] == "75 / 100 = 0.750" and row[4].startswith("not shown"), row
+        assert "exclude them from the intended use" not in md
+
+    def test_tc_dom_sub_023_error_rates_with_correlated_records(self, tmp_path):
+        rnd = random.Random(11)
+        rows = []
+        for g in range(300):
+            for k in range(40):
+                rate = rnd.betavariate(0.9, 0.1)          # mean 0.90, ICC 0.5
+                rows += [[f"g{g}p{k}", 0.9 if rnd.random() < rate else 0.1, 1, f"s{g:03d}"]
+                         for _ in range(10)]
+        p = write_table(tmp_path, "t.csv", self.HEAD, rows)
+        md = report_text(run(SCRIPT, p, *self.ARGS, "--patient", "patient", "--boot", "0"))
+        verdicts = [summary_row(md, f"site = s{g:03d}")[4] for g in range(300)]
+        met, bad = verdicts.count("met"), verdicts.count("**not met**")
+        assert met <= 24 and bad <= 24, (met, bad)

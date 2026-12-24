@@ -2,9 +2,10 @@ Description: Subgroup report (operating-domain guideline, stage 4). Judges one
              frozen threshold in every part of the operating domain the data
              describe: overall and per level of each --dim column (device,
              site, operator, age band, ...). Sensitivity and specificity get
-             one-sided exact Clopper-Pearson bounds and, when patients have
-             several records, a patient-cluster bootstrap bound; the more
-             conservative decides. Verdicts: met (lower bound clears the
+             one-sided exact Clopper-Pearson bounds. When patients have
+             several records the bounds count independent patients, not
+             records, and the lower one is never above the patient-cluster
+             bootstrap bound. Verdicts: met (lower bound clears the
              limit), not met (upper bound below it: shown worse), not shown
              (cannot decide; with roughly how many cases would), too few.
              Flags a threshold that no longer fits: AUROC holds while
@@ -33,13 +34,15 @@ Arguments:
                                 setting, reference, user. E are band edges for
                                 a numeric column, e.g. age=population:50,70
                                 gives <50, 50 to <70, >=70
-       --patient COL            patient column, for the cluster bootstrap
+       --patient COL            patient column; give it whenever a patient
+                                can have several records
        --positive VALUE         label value meaning positive (repeatable)
        --lower-is-positive      a lower score means positive
        --where COLUMN=V[,V]     keep only these rows, e.g. role=test
        --confidence C           one-sided confidence, default 0.95
        --boot B                 cluster bootstrap resamples, default 2000;
-                                0 gives exact bounds only
+                                0 skips the bootstrap (bounds still count
+                                patients)
        -h| --help               Show this help message
 
 Output:  A Markdown report, printed and written to the output folder

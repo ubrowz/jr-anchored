@@ -63,7 +63,7 @@
 #   JR Anchored, Operating-domain guideline for AI in medical devices, stage 1.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -75,7 +75,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.0"
+SCRIPT_VERSION <- "1.1"
 SCRIPT <- "jrc_dom_profile"
 
 MAX_LEVELS <- 25

@@ -10,9 +10,10 @@
 # threshold in every part of the operating domain that the data describe.
 #
 # For the whole set and for each level of each --dim column the report gives
-# sensitivity and specificity with one-sided exact Clopper-Pearson bounds,
-# and, when patients have several records, a patient-cluster bootstrap bound;
-# the lower (more conservative) of the two decides. Verdicts:
+# sensitivity and specificity with one-sided exact Clopper-Pearson bounds.
+# When patients have several records the bounds count independent patients,
+# not records, and the lower one is never above the patient-cluster bootstrap
+# bound. Verdicts:
 #
 #   met          the lower bound clears the limit
 #   not met      the upper bound is below the limit: shown to be worse
@@ -41,11 +42,14 @@
 #                             E = comma-separated band edges for a numeric
 #                             column, e.g. age=population:50,70 (repeatable)
 #   --boot B                  patient-cluster bootstrap resamples, default
-#                             2000 (0 = exact bounds only); fixed seed 0
+#                             2000 (0 = skip the bootstrap); fixed seed 0
 #   other arguments as jrc_dom_threshold
 #
 # Statistics:
 #   exact bounds    lower qbeta(1-C, k, n-k+1), upper qbeta(C, k+1, n-k)
+#   several records n is replaced by the independent cases (sum m)^2/sum(m^2)
+#   per patient     for m records per patient (the number of patients when all
+#                   have equally many), k by the observed rate times that n
 #   cluster bound   percentile (type 7) at 1-C of the pooled rate over B
 #                   multinomial patient resamples
 #   AUROC           Mann-Whitney with mid-ranks
@@ -53,12 +57,13 @@
 #
 # References:
 #   Clopper CJ, Pearson ES (1934), Biometrika 26:404-413.
+#   Kish L (1965), Survey Sampling, Wiley (effective sample size).
 #   Field CA, Welsh AH (2007), Bootstrapping clustered data, J R Stat Soc B
 #   69:369-390.
 #   JR Anchored, Operating-domain guideline for AI in medical devices, stage 4.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -70,7 +75,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.0"
+SCRIPT_VERSION <- "1.1"
 SCRIPT <- "jrc_dom_subgroups"
 
 SHIFT_AUROC <- 0.02
@@ -180,14 +185,15 @@ verdict <- function(r, limit) {
   if (r$lower >= limit) return("met")
   if (r$upper < limit) return("**not met**")
   if (r$est <= limit) return("not shown (estimate \u2264 limit)")
-  if (r$n < zmin(limit)) return(sprintf("too few (< %d)", zmin(limit)))
+  unit <- if (r$n_ind < r$n) " patients" else ""
+  if (r$n_ind < zmin(limit)) return(sprintf("too few (< %d%s)", zmin(limit), unit))
   need <- dom_approx_needed(limit, r$est, confidence)
-  if (need > 10000) "not shown (estimate just above limit)" else sprintf("not shown (~%d needed)", need)
+  if (need > 10000) "not shown (estimate just above limit)" else sprintf("not shown (~%d%s needed)", need, unit)
 }
 
 judged <- function(g) {
   if (is.null(SL) && is.null(PL)) return(g$n >= 30)
-  (!is.null(SL) && g$sens$n >= zmin(SL)) || (!is.null(PL) && g$spec$n >= zmin(PL))
+  (!is.null(SL) && g$sens$n_ind >= zmin(SL)) || (!is.null(PL) && g$spec$n_ind >= zmin(PL))
 }
 
 # The ranking holds but the threshold does not: the rate that suffers, or NULL.
@@ -227,8 +233,8 @@ findings <- function() {
       is_bad <- vapply(have, function(g) get(g)$upper < lim, TRUE)
       bad <- have[is_bad]
       zm <- zmin(lim)
-      low <- have[!is_bad & vapply(have, function(g) get(g)$n >= zm && get(g)$lower < lim && get(g)$est <= lim, TRUE)]
-      few <- have[!is_bad & vapply(have, function(g) get(g)$n < zm, TRUE)]
+      low <- have[!is_bad & vapply(have, function(g) get(g)$n_ind >= zm && get(g)$lower < lim && get(g)$est <= lim, TRUE)]
+      few <- have[!is_bad & vapply(have, function(g) get(g)$n_ind < zm, TRUE)]
       if (length(bad) && length(bad) == length(have) && length(have) > 1) {
         out <- c(out, paste0(sprintf("**%s: %s not met in any of its %d levels**: ", dim, what, length(have)),
                              paste(vapply(bad, function(g) sprintf("%s (%.3f)", g$level, get(g)$est), ""), collapse = ", "),
@@ -245,7 +251,8 @@ findings <- function() {
       }
       if (length(few)) {
         out <- c(out, paste0(sprintf("%s: %d of %d levels %s fewer than %d %s, so %s \u2265 %s cannot be shown there even with no errors",
-                                     dim, length(few), length(have), if (length(few) == 1) "has" else "have", zm, cls, what, dom_g(lim)),
+                                     dim, length(few), length(have), if (length(few) == 1) "has" else "have", zm,
+                                     if (any(vapply(few, function(g) get(g)$n_ind < get(g)$n, TRUE))) paste("patients with", cls) else cls, what, dom_g(lim)),
                              if (length(few) <= 8) paste0(": ", paste(vapply(few, function(g) g$level, ""), collapse = ", ")) else "",
                              ". Claim these only after collecting more cases, or pool them if the plan names the pool."))
       }
@@ -266,13 +273,14 @@ findings <- function() {
   out
 }
 
-uses_boot <- function(r) r$n > 0 && !is.na(r$boot_lower) && r$boot_lower < r$exact_lower
+# Several records per patient: the bounds count patients.
+by_patient <- function(r) r$n > 0 && r$n_ind < r$n
 
 row_of <- function(g, first) {
   cell <- function(r) {
     if (r$n == 0) return(c("\u2013", "\u2013"))
     b <- dom_p3(r$lower)
-    if (uses_boot(r)) b <- paste0(b, "\u1d47")
+    if (by_patient(r)) b <- paste0(b, "\u1d47")
     c(sprintf("%d / %d = %.3f", as.integer(r$k), as.integer(r$n), r$est), b)
   }
   s <- cell(g$sens); p <- cell(g$spec)
@@ -331,8 +339,8 @@ if (any(!is_judged)) {
 }
 out <- c(out, "", paste0("Verdicts over the subgroup criteria in this table: ",
                          if (length(tally)) paste(sprintf("%s %d", names(tally), tally), collapse = ", ") else "none", "."))
-if (any(vapply(c(list(overall), judged_), function(g) uses_boot(g$sens) || uses_boot(g$spec), TRUE))) {
-  out <- c(out, "Bounds marked \u1d47 come from the patient-cluster bootstrap, which was lower than the exact bound.")
+if (any(vapply(c(list(overall), judged_), function(g) by_patient(g$sens) || by_patient(g$spec), TRUE))) {
+  out <- c(out, "Bounds marked \u1d47 count patients, not records, because patients have several records: the exact bound on the number of independent patients, or the patient-cluster bootstrap bound if that is lower. The upper bound behind \"not met\" counts patients too.")
 }
 out <- c(out, "")
 

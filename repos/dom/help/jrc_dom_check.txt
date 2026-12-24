@@ -6,7 +6,7 @@ Description: Domain-check evaluator (operating-domain guideline, stage 4).
              share passed, error among passed and refused cases, share of
              errors refused, and with --error-at-most whether the error among
              passed cases is at most the limit (exact one-sided Clopper-
-             Pearson, conservative over patients). Flags silent failure (the
+             Pearson, counting patients, not records). Flags silent failure (the
              check passes a subgroup where the model fails), passes the wrong
              cases, refuses the errors, refuses for nothing, and a weak
              relation between the check value and the errors. Adds a table of
@@ -51,10 +51,12 @@ Arguments:
        --error-at-most L     claim: error among passed cases at most L
        --dim COL[=DIM][:E]   a domain column (repeatable), as in
                              jrc_dom_subgroups
-       --patient COL         patient column, for the cluster bootstrap
+       --patient COL         patient column; give it whenever a patient can
+                             have several records
        --confidence C        one-sided confidence, default 0.95
        --boot B              cluster bootstrap resamples, default 2000;
-                             0 gives exact bounds only
+                             0 skips the bootstrap (bounds still count
+                             patients)
        -h| --help            Show this help message
 
 Output:  A Markdown report, printed and written to the output folder
