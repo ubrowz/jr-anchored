@@ -10,11 +10,12 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
-## [Unreleased]
+## [5.1.1] — 2026-12-24
 
 ### Fixed
 
-Review of the AI Validation module (`jrc_dom_*`, now v1.1).
+Review of the AI Validation module (`jrc_dom_*`, now v1.1). OQ tests: 104 → 129 in
+the module, 977 → 1002 in total.
 
 - **Reports on part of a table**: a character that is not UTF-8, a stray double
   quote or a trailing delimiter made the scripts read part of the rows, or
