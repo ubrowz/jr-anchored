@@ -10,7 +10,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
-## [Unreleased]
+## [5.1.2] — 2026-12-24
 
 Version 5.1.1 was prepared but not published; its changes are included here.
 
