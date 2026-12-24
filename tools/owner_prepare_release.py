@@ -113,6 +113,58 @@ def guards_ok():
 
 
 # ---------------------------------------------------------------------------
+# Release quality gate (docs/RELEASE_QUALITY.md)
+# ---------------------------------------------------------------------------
+
+QUALITY_CHECKS = ["Known answers", "Bad input", "Round trip",
+                  "Tests can fail", "Independent review"]
+SCRIPT_PATTERN = re.compile(r"^(repos/[^/]+/)?(R|Python)/.+\.(R|py)$|^bin/")
+
+
+def quality_problems(record_text):
+    """Checks that the record does not show as done or as an approved skip."""
+    problems = []
+    for check in QUALITY_CHECKS:
+        m = re.search(rf"^- \[(x|skipped)\] {check}:[ \t]*(.*)$", record_text,
+                      re.MULTILINE)
+        if not m or m.group(2).strip(" .") == "":
+            problems.append(f"{check}: not recorded")
+        elif m.group(1) == "skipped" and not re.search(
+                r"approved by \S+", m.group(2)):
+            problems.append(f"{check}: skipped without 'approved by <who>'")
+    return problems
+
+
+def quality_gate_ok(new_ver):
+    """True when no script changed since the last tag, or the record is complete."""
+    tag = git("describe", "--tags", "--abbrev=0").stdout.strip()
+    diff = git("diff", "--name-only", tag, "HEAD") if tag else None
+    if diff is None or diff.returncode != 0:
+        print("  Cannot compare with the last tag: not preparing.")
+        return False
+    changed = [f for f in diff.stdout.splitlines() if SCRIPT_PATTERN.search(f)]
+    if not changed:
+        print(f"  Quality gate: no script changed since {tag}.")
+        return True
+    rel = f"docs/quality/v{new_ver}.md"
+    path = os.path.join(PROJECT_ROOT, rel)
+    if not os.path.isfile(path):
+        problems = [f"{rel} does not exist"]
+    else:
+        with open(path, encoding="utf-8") as fh:
+            problems = quality_problems(fh.read())
+    if problems:
+        print(f"  Quality gate: {len(changed)} script file(s) changed since "
+              f"{tag}, and the record is not complete:")
+        for p in problems:
+            print(f"      {p}")
+        print("  See docs/RELEASE_QUALITY.md. Not preparing.")
+        return False
+    print(f"  Quality gate: {rel} is complete.")
+    return True
+
+
+# ---------------------------------------------------------------------------
 # Version + CHANGELOG
 # ---------------------------------------------------------------------------
 
@@ -257,6 +309,9 @@ def main():
         return EXIT_MANUAL
     today = datetime.date.today().isoformat()
     print(f"\n  Unreleased changes present. {cur} → {new} ({bump}), dated {today}.")
+
+    if not quality_gate_ok(new):
+        return EXIT_MANUAL
 
     if dry:
         print("\n  --dry-run: stopping before any change.")

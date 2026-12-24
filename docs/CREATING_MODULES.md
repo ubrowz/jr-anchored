@@ -285,6 +285,14 @@ count, non-numeric values, etc.) should each have their own test case.
 
 ---
 
+### Before the module is released
+
+A passing OQ suite is not enough. Do the five checks in
+[RELEASE_QUALITY.md](RELEASE_QUALITY.md) (known answers, bad input, round trip,
+tests can fail, independent review) and record them in `docs/quality/`.
+
+---
+
 ## 8. Step 6 — Run the OQ suite
 
 ```bash
