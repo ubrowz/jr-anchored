@@ -106,7 +106,7 @@ usage <- paste(
   "                  --dim sex=population --claim-at-least 0.90 --expected 0.95",
   sep = "\n")
 
-args <- commandArgs(trailingOnly = TRUE)
+args <- dom_args()
 table_path <- NULL; dim_specs <- character(0); patient <- NULL; label <- NULL
 positive <- NULL; positive_contains <- NULL; claim_least <- NA; claim_most <- NA
 expected <- NA; confidence <- 0.95; power <- 0.8
@@ -149,6 +149,7 @@ if (!is.na(claim_most)) {
 }
 
 pos_set <- if (!is.null(positive)) dom_split_values(positive) else NULL
+if (!all(nzchar(pos_set))) dom_stop(sprintf("--positive '%s' has an empty value", positive))
 rows <- dom_read_table(table_path, if (!is.null(label)) stats::setNames(list(pos_set), label) else list())
 if (!is.null(label) && is.null(pos_set) && is.null(positive_contains)) {
   dom_stop("with --label, give --positive or --positive-contains")

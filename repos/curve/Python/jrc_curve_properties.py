@@ -7,7 +7,7 @@ Usage: jrrun jrc_curve_properties.py path/to/config.cfg
        jrrun jrc_curve_properties.py --help
 
 Author: Joep Rous
-Version: 1.2
+Version: 1.3
 """
 
 import sys
@@ -28,7 +28,7 @@ if not os.environ.get("VENV_PATH") or not os.environ.get("JR_PROJECT_ROOT"):
              "Run this script via jrrun or its wrapper.")
 sys.path.insert(0, os.path.join(os.environ["JR_PROJECT_ROOT"], "bin"))
 
-SCRIPT_VERSION = "1.2"   # single source for banner and help
+SCRIPT_VERSION = "1.3"   # single source for banner and help
 from jr_helpers import jr_log_output_hashes, jr_out_dir
 
 import numpy as np
@@ -466,6 +466,44 @@ def finite_float(text):
     return v
 
 
+def check_quotes(lines, delim, name):
+    """
+    Stop at a stray double quote: it would join all rows up to the next one.
+    A cell in double quotes may contain the delimiter and line breaks, but a row
+    that runs over several lines must have as many cells as the header.
+    """
+    def stray(at):
+        die(f"❌ {name}: line {at} has a stray or unclosed double quote. "
+            "Remove it and run again.")
+
+    inside, start, cells, header_cells = False, 0, 0, None
+    for i, line in enumerate(lines, start=1):
+        rest = line.replace('""', "")            # "" is a quote inside a cell
+        if not inside:
+            cells, first = 0, i
+        while True:
+            if inside:
+                _, closed, rest = rest.partition('"')
+                if not closed:
+                    break                        # the cell goes on in the next line
+                inside = False
+            elif rest.startswith('"'):
+                inside, start, rest = True, i, rest[1:]
+                continue
+            cell, more, rest = rest.partition(delim)
+            cells += 1
+            if cell.count('"') % 2:
+                stray(i)
+            if not more:
+                if header_cells is None:
+                    header_cells = cells
+                elif first != i and cells != header_cells:
+                    stray(start)
+                break
+    if inside:
+        stray(start)
+
+
 def load_data(cfg, cfg_dir):
     if not cfg.has_section("data"):
         die("❌ Config is missing required [data] section.")
@@ -512,6 +550,9 @@ def load_data(cfg, cfg_dir):
             if not line:
                 continue
             parts = line.split()
+            if len(parts) < len(headers):      # a missing cell moves the others up
+                warn(f"⚠️  Row {i}: {len(parts)} cells, the header has {len(headers)} — skipped")
+                continue
             # Parse both before appending either, so a bad cell cannot
             # leave an orphan X and shift every later row out of alignment.
             try:
@@ -541,10 +582,7 @@ def load_data(cfg, cfg_dir):
                 f"Use: comma, tab, semicolon, whitespace, or auto.")
 
         # A stray double quote joins all rows up to the next one, so check first.
-        for i, line in enumerate(lines, start=1):
-            if line.count('"') % 2:
-                die(f"❌ {os.path.basename(csv_path)}: line {i} has a stray or "
-                    "unclosed double quote. Remove it and run again.")
+        check_quotes(lines, delim_char, os.path.basename(csv_path))
 
         import io
         reader = csvmod.DictReader(io.StringIO(raw), delimiter=delim_char)

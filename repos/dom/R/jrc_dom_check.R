@@ -111,7 +111,7 @@ usage <- paste(
   "      --dim cart_model=device --dim site=setting",
   sep = "\n")
 
-args <- commandArgs(trailingOnly = TRUE)
+args <- dom_args()
 a <- list(table = NULL, correct = NULL, correct_value = character(0), pred = NULL,
           score = NULL, label = NULL, threshold = NA, positive = character(0),
           lower_is_positive = FALSE, check = NULL, accept_values = character(0),

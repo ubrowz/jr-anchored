@@ -43,6 +43,7 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-DUP-025  --test NAME=PATH -> the run log has the SHA-256 of the file
   TC-DOM-DUP-026  Compared folders -> run log holds the file count and the
                   hash of the sorted "md5  path" lines (hashlib)
+  TC-DOM-DUP-027  Empty --column -> stop that names the option
 
 Scope (decided 2026-12-23): v1 has the ids and files checks only. The
 prototype's image, signal and vector similarity checks need unpinned
@@ -293,3 +294,8 @@ class TestDomDupcheck:
         with open(run_log(), encoding="utf-8", errors="replace") as fh:
             entries = [l.rstrip("\n").split("\t") for l in fh if name in l and "jrrun_input" in l]
         assert entries and entries[-1][2:] == [f"{name} (2 files)", digest], entries
+
+    def test_tc_dom_dup_027_empty_argument(self, tmp_path):
+        p = self._ids(tmp_path, "ref.csv", ["a", "b"])
+        r = run(SCRIPT, "ids", "--reference", p, "--test", p, "--column", "")
+        assert r.returncode != 0 and "empty argument after --column" in combined(r), combined(r)

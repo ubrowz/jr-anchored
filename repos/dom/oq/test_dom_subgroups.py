@@ -47,6 +47,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-SUB-027  Labels '+' and '-' -> '-' is a value, not missing
   TC-DOM-SUB-028  Claim not met and no --dim -> "subgroups were not tested",
                   no all-clear; confidence 0.975 as 97.5%
+  TC-DOM-SUB-029  Empty --positive -> stop; blank labels do not count as
+                  positive
 
 Numeric references: exact bounds and verdicts from the reference (Clopper-
 Pearson by bisection on the binomial CDF; the R script uses qbeta).
@@ -337,3 +339,9 @@ class TestDomSubgroups:
                              "--specificity-at-least", "0.90", "--confidence", "0.975"))
         assert "**not met**" in md and "Subgroups were not tested" in md, md
         assert "No subgroup was shown to be worse" not in md and "one-sided 97.5%" in md, md
+
+    def test_tc_dom_sub_029_empty_positive(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["site", "score", "label"],
+                        [["A", 0.9, "" if i < 20 else i % 2] for i in range(80)])
+        r = run(SCRIPT, p, "--label", "label", "--score", "score", "--threshold", "0.5", "--positive", "")
+        assert r.returncode != 0 and "empty argument after --positive" in combined(r), combined(r)

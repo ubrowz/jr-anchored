@@ -49,6 +49,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   (Python), rounded down
   TC-DOM-THR-027  Output folder with a space -> the report's SHA-256 is in the
                   run log
+  TC-DOM-THR-028  --where with an empty value or column -> stop; it does not
+                  select the rows where the column is blank
 
 Numeric references (TC-003/004), exact one-sided 95 % Clopper-Pearson upper
 bound on the error rate, n = 100: f = 4 -> qbeta(0.95, 5, 96) = 0.0892 <= 0.10,
@@ -334,3 +336,10 @@ class TestDomThreshold:
         with open(run_log(), encoding="utf-8", errors="replace") as fh:
             assert any(hashlib.sha256(report.read_bytes()).hexdigest() in line and report.name in line
                        for line in fh)
+
+    def test_tc_dom_thr_028_empty_filter_value(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["role", "score", "label"],
+                        [["" if i < 60 else "cal", 0.9 if i % 2 else 0.1, i % 2] for i in range(160)])
+        for w in ("role=", 'role=""', "role=cal,,x", "=cal"):
+            r = run(SCRIPT, p, "--score", "score", "--label", "label", "--where", w, "--sensitivity-at-least", "0.80")
+            assert r.returncode != 0 and "has an empty column or value" in combined(r), (w, combined(r))

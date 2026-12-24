@@ -56,6 +56,12 @@ better proven than it is: **repeat AI Validation reports that they apply to.**
   `jrc_shelf_life_extrapolate`. The calculations were correct.
 - `jrc_clinical_dx_ss --exact`: the printed power could be 0 instead of 1. For some
   dropout rates the clinical sample size scripts added one subject too many.
+- **`jrc_convert_csv`**: in a tab-separated file, a row with an empty first cell
+  returned the value of the next column without a message. **If your file can have
+  empty first cells, convert it again.** In files separated by spaces, a row with a
+  missing cell is now skipped with a message, also in `jrc_curve_properties`.
+- `jrc_dom_check --accept-values ""` counted cases without a check result as passed.
+  An empty argument, or a filter with an empty value, now stops all `jrc_dom_*`.
 - The run log missed the SHA-256 of files in a folder with a space in its name,
   and of folders compared by `jrc_dom_dupcheck`.
 
@@ -142,8 +148,8 @@ Review of the AI Validation module (`jrc_dom_*`, now v1.2).
 
 - `docs/RELEASE_QUALITY.md`: five checks before every release, enforced by
   `tools/owner_prepare_release.py`.
-- OQ tests: 977 → 1161. New are 60 tests with damaged files, 61 with known answers,
-  14 round trip tests, 25 for the AI Validation module and 24 for the review.
+- OQ tests: 977 → 1169. New are 60 tests with damaged files, 61 with known answers,
+  14 round trip tests, 25 for the AI Validation module and 32 for the reviews.
 
 ---
 

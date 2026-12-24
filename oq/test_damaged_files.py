@@ -128,6 +128,19 @@ def test_tc_ccsv_009_shifted_columns(tmp_path):
     assert "rows skipped:    1" in r.stdout
 
 
+def test_tc_ccsv_010_empty_cells_keep_their_column(tmp_path):
+    """TC-CCSV-010: an empty first cell in a tab file does not move the other cells; an empty last cell in
+    the first data row does not make later complete rows invalid; a missing cell in a space file is skipped"""
+    s = "jrc_convert_csv.py"
+    r, v = _convert(s, tmp_path, "tab", b"a\tb\tc\n1\t10\t100\n\t20\t200\n3\t30\t\n", "b", "0", "tab")
+    assert r.returncode == 0 and v == [10, 20, 30], (v, combined(r))
+    for name, content in (("comma", b"1,10.1,\n2,10.2,ok\n3,10.3,ok\n"), ("tab2", b"1\t10.1\t\n2\t10.2\tok\n3\t10.3\tok\n")):
+        r, v = _convert(s, tmp_path, name, content, "2", "0", "comma" if name == "comma" else "tab")
+        assert r.returncode == 0 and v == [10.1, 10.2, 10.3], (v, combined(r))
+    r, v = _convert(s, tmp_path, "space", b"a b c\n1 10 100\n20 200\n3 30 300\n", "b", "0", "space")
+    assert r.returncode == 0 and v == [10, 30] and "column unclear" in combined(r), (v, combined(r))
+
+
 def test_tc_ctxt_008_first_value_kept(tmp_path):
     """TC-CTXT-008: the first value of a file with a byte-order mark is kept; nan is skipped"""
     r, v = _convert("jrc_convert_txt.py", tmp_path, "bom", b"\xef\xbb\xbf1.5\r\n2.5\r\nnan\r\n3.5\r\n")

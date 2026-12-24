@@ -162,6 +162,17 @@ dom_read_table <- function(path, named = list()) {
   df
 }
 
+# The command line. An empty argument (often an unset shell variable) stops the
+# run: as a value it would match the rows in which the column is blank.
+dom_args <- function() {
+  args <- commandArgs(trailingOnly = TRUE)
+  k <- which(!nzchar(trimws(args)))
+  if (length(k)) {
+    dom_stop(paste0("empty argument", if (k[1] > 1) paste(" after", args[k[1] - 1]), ": give a value or leave the option out."))
+  }
+  args
+}
+
 # --where COLUMN=VALUE[,VALUE] (repeatable) -> list of list(col, vals)
 dom_parse_where <- function(specs) {
   lapply(specs, function(s) {
@@ -170,6 +181,9 @@ dom_parse_where <- function(specs) {
     }
     col <- trimws(sub("=.*$", "", s))
     vals <- dom_split_values(sub("^[^=]*=", "", s))
+    if (!nzchar(col) || !all(nzchar(vals))) {
+      dom_stop(sprintf("'%s' has an empty column or value; use COLUMN=VALUE[,VALUE]", s))
+    }
     list(col = col, vals = vals)
   })
 }

@@ -54,6 +54,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-PRO-027  --positive with a quoted value that contains a comma
   TC-DOM-PRO-028  Blank patient identifiers, or one of two --positive values
                   absent -> stop
+  TC-DOM-PRO-029  Empty --positive -> stop; blank labels do not count as
+                  positive
 
 Claim status (deviation from the prototype, decided 2026-12-23): the
 prototype's "minimum only" used samplesize.plan n_minimum (89 for 0.90 /
@@ -313,3 +315,11 @@ class TestDomProfile:
         assert r.returncode != 0 and "no patient identifier in 4 of 40 records" in combined(r)
         r = run(SCRIPT, p, "--label", "label", "--positive", "AF,AFL", "--dim", "site")
         assert r.returncode != 0 and "positive value 'AFL' does not occur in column 'label'" in combined(r)
+
+    def test_tc_dom_pro_029_empty_positive(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["site", "score", "label"],
+                        [["A", 0.9, "" if i < 20 else i % 2] for i in range(80)])
+        r = run(SCRIPT, p, "--label", "label", "--dim", "site", "--positive", "")
+        assert r.returncode != 0 and "empty argument after --positive" in combined(r), combined(r)
+        r = run(SCRIPT, p, "--label", "label", "--dim", "site", "--positive", "1,,x")
+        assert r.returncode != 0 and "has an empty value" in combined(r), combined(r)

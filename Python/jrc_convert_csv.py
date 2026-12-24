@@ -34,7 +34,7 @@ Examples:
   jrc_convert_csv data.csv ForceN 5 comma
 
 Author: Joep Rous
-Version: 1.1
+Version: 1.2
 """
 
 import sys
@@ -56,7 +56,7 @@ if not os.environ.get("VENV_PATH") or not os.environ.get("JR_PROJECT_ROOT"):
              "Run this script via jrrun or its wrapper.")
 sys.path.insert(0, os.path.join(os.environ["JR_PROJECT_ROOT"], "bin"))
 
-SCRIPT_VERSION = "1.1"   # single source for banner and help
+SCRIPT_VERSION = "1.2"   # single source for banner and help
 from jr_helpers import jr_log_output_hashes, jr_out_dir
 
 
@@ -82,7 +82,9 @@ def split_line(line, delimiter):
     if delimiter == " ":
         # Split on any whitespace (handles multiple spaces)
         return line.strip().split()
-    return [f.strip() for f in line.strip().split(delimiter)]
+    # Keep leading and trailing tabs: they are empty cells, and without them the
+    # other cells move to another column.
+    return [f.strip() for f in line.strip(" \r\n").split(delimiter)]
 
 
 def main():
@@ -205,7 +207,13 @@ def main():
         if not stripped:
             continue
 
-        fields = split_line(stripped, delimiter)
+        fields = split_line(line, delimiter)
+        width  = len(fields)            # with empty cells at the end
+
+        # Split on spaces, a missing cell cannot be seen: the others move up.
+        if delimiter == " " and header_row and len(fields) < len(header_row):
+            skipped.append((abs_line_no, f"{len(fields)} field(s), the header has {len(header_row)}: column unclear"))
+            continue
 
         if col_index >= len(fields):
             skipped.append((abs_line_no, f"only {len(fields)} field(s), expected >= {col_index + 1}"))
@@ -226,7 +234,7 @@ def main():
         while fields and not fields[-1]:
             fields.pop()
         if n_cols is None:
-            n_cols = len(fields)
+            n_cols = width
         if delimiter != " " and len(fields) > n_cols:
             print(f"❌ Line {abs_line_no} has {len(fields)} fields, but "
                   f"{n_cols} were expected. A comma inside a number or a text "

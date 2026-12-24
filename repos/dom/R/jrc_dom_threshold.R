@@ -96,7 +96,7 @@ usage <- paste(
   "                    --sensitivity-at-least 0.90 --specificity-at-least 0.90",
   sep = "\n")
 
-args <- commandArgs(trailingOnly = TRUE)
+args <- dom_args()
 table_path <- NULL; score <- NULL; label <- NULL; patient <- NULL
 positive <- character(0); where <- character(0); lower_is_positive <- FALSE
 sens_lim <- NA; spec_lim <- NA; confidence <- 0.95; boot <- 1000

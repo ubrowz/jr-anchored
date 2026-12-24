@@ -68,7 +68,7 @@ usage <- paste(
   "                   --column patient_id",
   sep = "\n")
 
-args <- commandArgs(trailingOnly = TRUE)
+args <- dom_args()
 kind <- NULL; reference <- NULL; tests <- character(0); column <- NULL
 review <- 10; want_pairs <- FALSE
 

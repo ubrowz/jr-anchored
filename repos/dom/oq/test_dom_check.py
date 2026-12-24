@@ -66,6 +66,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   judges
   TC-DOM-CHK-035  No --dim, or only levels below 10 cases -> "not tested"
                   instead of an all-clear
+  TC-DOM-CHK-036  Empty --accept-values, --cut-on or --reference value ->
+                  stop; a blank check value never passes
 
 Numeric references: from the reference implementation (exact bounds by
 bisection on the binomial CDF; R uses qbeta). TC-008 "too few (< 59)": 0
@@ -422,3 +424,12 @@ class TestDomCheck:
         assert "No silent failure" in md and "Not tested: 4 level(s) with fewer than 10 cases." in md, md
         md = report_text(run(SCRIPT, *args, "--dim", "site", "--where", "site=s0,s1"))
         assert "No silent failure" not in md and "every level has fewer than 10 cases" in md, md
+
+    def test_tc_dom_chk_036_empty_argument(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["id", "site", "ok", "qc", "d"],
+                        [[i, "" if i < 20 else "A", 1, "" if i < 20 else "pass", 0.1] for i in range(80)])
+        for args, msg in ((["--check", "qc", "--accept-values", ""], "empty argument after --accept-values"),
+                          (["--check", "d", "--in-domain", "low", "--cut-on", "site="], "has an empty column or value"),
+                          (["--check", "qc", "--accept-values", "pass", "--reference", "site="], "has an empty column or value")):
+            r = run(SCRIPT, p, "--correct", "ok", *args)
+            assert r.returncode != 0 and msg in combined(r), combined(r)

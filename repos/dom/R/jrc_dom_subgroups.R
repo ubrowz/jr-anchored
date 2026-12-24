@@ -101,7 +101,7 @@ usage <- paste(
   "                    --dim cart_model=device --dim site=setting --dim age=population:50,70",
   sep = "\n")
 
-args <- commandArgs(trailingOnly = TRUE)
+args <- dom_args()
 table_path <- NULL; score <- NULL; label <- NULL; patient <- NULL
 positive <- character(0); where <- character(0); dim_specs <- character(0)
 lower_is_positive <- FALSE; threshold <- NA
