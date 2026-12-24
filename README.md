@@ -25,9 +25,9 @@ JR Anchored provides a structured way to:
 - Install packages exclusively from a **controlled local repository** — never directly from the internet during normal use
 - Verify **project integrity** before every script run
 - Generate **validation evidence** for auditors with a single command
-- Run all **69 validated scripts** — and perform **every administrator task** — from a **point-and-click graphical interface**; the only terminal step on a new machine is the initial `git clone`
+- Run all **74 validated scripts** — and perform **every administrator task** — from a **point-and-click graphical interface**; the only terminal step on a new machine is the initial `git clone`
 
-It spans **11 analysis modules** with **865 automated OQ tests**, and is designed for small to medium medical device development teams on macOS and Windows who need a pragmatic, FDA-friendly approach to software validation without the overhead of a full enterprise solution.
+It spans **12 analysis modules** with **1169 automated OQ tests**, and is designed for small to medium medical device development teams on macOS and Windows who need a pragmatic, FDA-friendly approach to software validation without the overhead of a full enterprise solution.
 
 ---
 
