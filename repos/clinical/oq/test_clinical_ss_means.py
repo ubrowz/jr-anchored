@@ -153,7 +153,7 @@ class TestClinicalSSMeans:
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
 
-    def test_tc_clin_means_015_dropout_whole_number(self):
-        """TC-CLIN-MEANS-015: n / (1 - dropout) is a whole number; floating point must not add a subject."""
+    def test_tc_clin_means_016_dropout_whole_number(self):
+        """TC-CLIN-MEANS-016: n / (1 - dropout) is a whole number; floating point must not add a subject."""
         r = run(SCRIPT, *SUP, "--sd", "1.15", "--delta", "1", "--dropout", "0.3")
         assert "ENROLL 30 + 30 = 60" in combined(r), combined(r)
