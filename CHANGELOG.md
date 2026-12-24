@@ -10,6 +10,41 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+Review of the AI Validation module (`jrc_dom_*`, now v1.1).
+
+- **Reports on part of a table**: a character that is not UTF-8, a stray double
+  quote or a trailing delimiter made the scripts read part of the rows, or
+  shifted columns, and still issue a report. They now stop and name the line.
+- **Several records per patient** (`jrc_dom_subgroups`, `jrc_dom_check`): the
+  bounds counted records, so a few patients with many records could get "met"
+  or "not met". They now count independent patients. Results for one record per
+  patient do not change. Reports made with v1.0 on data with several records per
+  patient should be run again.
+- **Specificity threshold** (`jrc_dom_threshold`): the printed value was rounded
+  onto a negative's own score and flagged more negatives than certified. It is
+  now a number that reproduces the certificate. Sensitivity thresholds change
+  only when the scores have more than six digits.
+- `jrc_dom_check`: a misspelled `--patient` column stops the run; a check that
+  refuses cases while the model makes no errors is reported; the cut is printed
+  in full.
+- `jrc_dom_dupcheck`: an identifier column without values stops the run, and
+  rows without an identifier are counted in the report.
+- `jrc_dom_profile`: small levels pooled as "(other, N levels)" are judged one by
+  one instead of together.
+- Words such as `none` or `-` are no longer read as missing when they are named
+  as a value; otherwise the report says that they were read as missing.
+- The same column in two `--dim` arguments stops the run; values with a comma can
+  be quoted (`--where 'site="Boston, MA"'`); a table with an unnamed first column
+  can be read.
+- `jrrun` logs the SHA-256 of files passed as `NAME=PATH`.
+- AI Validation page: a row filter without a value no longer uses all rows; a run
+  that certifies no threshold clears the frozen one; the claim limits follow the
+  claim type; no default threshold is filled in without a certificate.
+
 ## [5.1.0] — 2026-12-23
 
 ### Added

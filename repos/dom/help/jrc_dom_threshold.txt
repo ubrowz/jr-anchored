@@ -36,6 +36,8 @@ Arguments:
        --lower-is-positive      a lower score means positive
        --where COLUMN=V[,V]     keep only these rows, e.g. role=calibration
                                 (repeatable; all must hold)
+                                Quote a value with a comma:
+                                'site="Boston, MA",Paris'
        --confidence C           one-sided confidence, default 0.95
        --boot B                 patient resamples for the stability range,
                                 default 1000; 0 skips it

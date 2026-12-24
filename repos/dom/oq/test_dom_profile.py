@@ -49,6 +49,9 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   (0 failures in 59 proves <= 0.05), planned size from the
                   reference plan
   TC-DOM-PRO-025  Irregular table (trailing commas) -> stops, no report
+  TC-DOM-PRO-026  40 small sites pooled as "(other, 40 levels)" -> not
+                  "enough"; each is counted as "cannot prove"
+  TC-DOM-PRO-027  --positive with a quoted value that contains a comma
 
 Claim status (deviation from the prototype, decided 2026-12-23): the
 prototype's "minimum only" used samplesize.plan n_minimum (89 for 0.90 /
@@ -285,3 +288,18 @@ class TestDomProfile:
         assert r.returncode != 0
         assert "line 2 has 3 fields, but the header has 2" in combined(r)
         assert "Report written" not in combined(r)
+
+    def test_tc_dom_pro_026_pooled_levels_judged_one_by_one(self, tmp_path):
+        rows = [[f"s{s}p{k}", 1, f"s{s}"] for s in range(64) for k in range(12 if s < 24 else 4)]
+        p = write_table(tmp_path, "t.csv", ["patient", "y", "site"], rows)
+        md = report_text(run(SCRIPT, p, "--patient", "patient", "--label", "y", "--positive", "1",
+                             "--dim", "site", "--claim-at-least", "0.90", "--expected", "0.97"))
+        assert "| (other, 40 levels) | 160 | 160 | 160 | 160 | 40 cannot prove |" in md, md
+        assert "and 58 more, not even with no misses" in md, md          # 64 sites, 6 named
+
+    def test_tc_dom_pro_027_positive_value_with_a_comma(self, tmp_path):
+        rows = [[f"p{i}", ['"AF, new"', "AF", "SR"][i % 3], "A"] for i in range(30)]
+        p = write_table(tmp_path, "t.csv", ["patient", "dx", "site"], rows)
+        md = report_text(run(SCRIPT, p, "--patient", "patient", "--label", "dx",
+                             "--positive", '"AF, new",AF', "--dim", "site"))
+        assert "| Positive records | 20 (66.7%) |" in md, md

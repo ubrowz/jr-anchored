@@ -49,6 +49,11 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-CHK-025  2 patients x 50 records, no errors, claim error <= 0.05 ->
                   "too few (< 59 patients)", upper bound 1 - 0.05^(1/2) = 0.776
   TC-DOM-CHK-026  Irregular table (stray quote) -> stops, no report
+  TC-DOM-CHK-027  --patient column not in the table -> non-zero exit
+  TC-DOM-CHK-028  A check that refuses 20 of 60 cases, no errors anywhere ->
+                  "costs availability and protects nothing"
+  TC-DOM-CHK-029  --accept-values none -> 'none' counts as a value; without
+                  naming it, the report says it was read as missing
 
 Numeric references: from the reference implementation (exact bounds by
 bisection on the binomial CDF; R uses qbeta). TC-008 "too few (< 59)": 0
@@ -319,3 +324,25 @@ class TestDomCheck:
         r = run(SCRIPT, p, "--correct", "ok", "--check", "qc", "--accept-values", "pass")
         assert r.returncode != 0
         assert "line 7 has a stray" in combined(r) and "Report written" not in combined(r)
+
+    def test_tc_dom_chk_027_patient_column_not_in_table(self):
+        r = run(SCRIPT, data("dom_check_clustered.csv"), "--correct", "correct", "--patient", "patiant",
+                "--check", "distance", "--in-domain", "low", "--cut", "2")
+        assert r.returncode != 0
+        assert "column 'patiant' is not in the table" in combined(r)
+
+    def test_tc_dom_chk_028_refuses_for_nothing_without_errors(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["id", "ok", "qc", "site"],
+                        [[f"p{i}", 1, "blur" if i < 20 else "fine", "A"] for i in range(60)])
+        md = report_text(run(SCRIPT, p, "--correct", "ok", "--check", "qc", "--accept-values", "fine",
+                             "--dim", "site"))
+        assert "site = A: the check refuses 33% without lowering the error (refused 0.0%, passed 0.0%)" in md, md
+        assert "no subgroup where the check refuses for nothing" not in md
+
+    def test_tc_dom_chk_029_named_value_is_not_missing(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["id", "ok", "artefact"],
+                        [[f"p{i}", 1, "blur" if i < 20 else "none"] for i in range(60)])
+        md = report_text(run(SCRIPT, p, "--correct", "ok", "--check", "artefact", "--accept-values", "none"))
+        assert "| Passed | 40 (66.7%) |" in md, md
+        md = report_text(run(SCRIPT, p, "--correct", "ok", "--check", "artefact", "--accept-values", "blur"))
+        assert "Note: In 'artefact', 'none' (40 records) read as missing." in md, md

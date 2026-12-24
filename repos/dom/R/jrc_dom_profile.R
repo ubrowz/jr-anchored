@@ -148,12 +148,12 @@ if (!is.na(claim_most)) {
   need$floor <- dom_zero_fail_minimum(claim_most, confidence)
 }
 
-rows <- dom_read_table(table_path)
-pos_set <- if (!is.null(positive)) dom_clean(strsplit(positive, ",", fixed = TRUE)[[1]]) else NULL
+pos_set <- if (!is.null(positive)) dom_split_values(positive) else NULL
+rows <- dom_read_table(table_path, if (!is.null(label)) stats::setNames(list(pos_set), label) else list())
 if (!is.null(label) && is.null(pos_set) && is.null(positive_contains)) {
   dom_stop("with --label, give --positive or --positive-contains")
 }
-dims <- lapply(dim_specs, dom_parse_dim)
+dims <- dom_parse_dims(dim_specs)
 cols <- names(rows)
 absent <- c(vapply(dims, function(d) d$column, "")[!vapply(dims, function(d) d$column %in% cols, TRUE)],
             if (!is.null(patient) && !(patient %in% cols)) patient,
@@ -209,6 +209,8 @@ if (!is.null(label) && n_pos == 0) {
   add("data", sprintf("No positive cases found in column '%s'. Check --positive or --positive-contains.", label))
 }
 
+for (t in dom_missing_notes(rows, c(patient, label, vapply(dims, function(d) d$column, "")))) add("data", t)
+
 values <- list()
 for (d in dims) {
   v <- dom_dim_value(d, rows[[d$column]])
@@ -225,6 +227,8 @@ for (d in dims) {
   }
   first <- unique(vals)                                   # insertion order
   by <- split(seq_len(n), factor(vals, levels = first))
+  by_all <- by
+  rest <- character(0); other <- NULL
   order_lv <- dom_band_order(first)
   if (length(order_lv) > MAX_LEVELS) {
     sizes <- lengths(by)
@@ -238,20 +242,29 @@ for (d in dims) {
     add("data", sprintf("'%s' has %d levels; only the %d largest are shown.", d$name,
                         length(keep) + length(rest), MAX_LEVELS - 1))
   }
-  tab <- list()
-  for (lv in order_lv) {
-    idx <- by[[lv]]
+  # Claim status of one level, from its positive patients.
+  level_row <- function(lv, idx) {
     r <- list(level = lv, records = length(idx))
     if (!is.null(pid)) r$patients <- length(unique(pid[idx]))
     if (!is.null(label)) {
       r$pos_records <- sum(pos[idx])
       r$pos_patients <- if (!is.null(pid)) length(unique(pid[idx][pos[idx]])) else r$pos_records
-      if (!is.null(need) && lv != "(missing)") {
+      if (!is.null(need) && lv != "(missing)" && !identical(lv, other)) {
         pp <- r$pos_patients
         r$status <- if (pp >= need$n_planned) "enough" else if (pp >= need$floor) "underpowered" else "cannot prove"
       }
     }
-    tab[[length(tab) + 1]] <- r
+    r
+  }
+  tab <- lapply(order_lv, function(lv) level_row(lv, by[[lv]]))
+  # Pooled levels are judged one by one: together they can look large enough
+  # while none of them can carry the claim.
+  each <- c(tab, lapply(rest, function(lv) level_row(lv, by_all[[lv]])))
+  if (length(rest) && !is.null(need) && !is.null(label)) {
+    st <- unlist(lapply(tail(each, length(rest)), function(r) r$status))
+    k <- c("cannot prove", "underpowered", "enough")
+    cnt <- vapply(k, function(x) sum(st == x), 0L)
+    tab[[length(tab)]]$status <- paste(sprintf("%d %s", cnt[cnt > 0], k[cnt > 0]), collapse = ", ")
   }
   levels_tab[[d$name]] <- tab
   real <- Filter(function(r) !startsWith(r$level, "("), tab)
@@ -267,12 +280,12 @@ for (d in dims) {
       shown <- paste(vapply(head(rs, 6), function(r) sprintf("%s (%d)", r$level, as.integer(r$pos_patients)), ""), collapse = ", ")
       paste0(shown, if (length(rs) > 6) sprintf(" and %d more", length(rs) - 6) else "")
     }
-    few <- Filter(function(r) identical(r$status, "cannot prove"), tab)
+    few <- Filter(function(r) identical(r$status, "cannot prove"), each)
     if (length(few)) {
       add("few", sprintf("'%s': the claim cannot be proved in %s, not even with no misses; a separate claim needs at least %d positive patients, planned %d.",
                          d$name, listed(few), need$floor, need$n_planned))
     }
-    under <- Filter(function(r) identical(r$status, "underpowered"), tab)
+    under <- Filter(function(r) identical(r$status, "underpowered"), each)
     if (length(under)) {
       add("few", sprintf("'%s': fewer positive patients than planned in %s; the claim can be proved there, but with less than %s probability (planned %d).",
                          d$name, listed(under), dom_pct(need$power), need$n_planned))

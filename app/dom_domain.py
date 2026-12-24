@@ -116,7 +116,7 @@ def _table_info(path, mtime):
     whether it looks numeric (to offer band edges). Delimiter from the header line."""
     with open(path, newline="", encoding="utf-8-sig") as fh:
         head = fh.readline()
-        delim = max([",", "\t", ";"], key=head.count)
+        delim = max([",", ";", "\t", "|"], key=head.count)
         fh.seek(0)
         rows = list(csv.reader(fh, delimiter=delim))
     if not rows:
@@ -206,7 +206,8 @@ def _values(label, info, col, key, defaults=("1", "true", "yes"), help=None):
 
 
 def _where(key, t, label, default_values=(), words=("role", "split", "set", "partition")):
-    """Row filter -> ["COL=V1,V2"] or []."""
+    """Row filter -> ["COL=V1,V2"]; [] when not wanted; None when wanted but no
+    value is chosen (the caller must not run: the script would use all rows)."""
     cols, info = t["cols"], t["info"]
     hit = _guess(cols, words) is not None
     if not st.checkbox(label, value=hit and bool(default_values), key=f"{key}_use"):
@@ -215,10 +216,22 @@ def _where(key, t, label, default_values=(), words=("role", "split", "set", "par
     with a:
         col = _col("Column", cols, f"{key}_col", words)
     with b:
-        vals = info[col]["values"]
-        chosen = st.multiselect("Rows with these values", vals,
-                                default=[v for v in vals if v in default_values], key=f"{key}_vals")
-    return [f"{col}={','.join(chosen)}"] if chosen else []
+        if info[col]["many"]:
+            chosen = st.text_input("Rows with these values, separated by commas", key=f"{key}_text").strip()
+        else:
+            vals = info[col]["values"]
+            chosen = _join(st.multiselect("Rows with these values", vals,
+                                          default=[v for v in vals if v.lower() in default_values],
+                                          key=f"{key}_vals_{col}"))
+    if not chosen:
+        st.error(f"Choose the rows to use in '{col}', or clear the box \u201c{label}\u201d to use all rows.")
+        return None
+    return [f"{col}={chosen}"]
+
+
+def _join(vals):
+    """Values as the scripts read them: comma-separated, quoted when a value has a comma or quote."""
+    return ",".join('"' + v.replace('"', '""') + '"' if "," in v or v.startswith('"') else v for v in vals)
 
 
 def _dims(key, t, exclude=()):
@@ -255,8 +268,12 @@ def _claim(label, key, default=0.90):
                            label_visibility="collapsed")
 
 
-def _frozen():
-    return float(st.session_state.get("dom_frozen_threshold", 0.5))
+def _threshold_input(label, key):
+    """The frozen threshold: filled in from the certificate, empty (None) without one."""
+    if st.session_state.get(key) is None and "dom_frozen_threshold" in st.session_state:
+        st.session_state[key] = st.session_state["dom_frozen_threshold"]
+    return st.number_input(label, value=None, format="%.15g", key=key, placeholder="from the certificate",
+                           help="Filled in when a threshold was certified in this session.")
 
 
 def _add(argv, *pairs):
@@ -392,9 +409,9 @@ def tool_profile(expert):
             least = claim == "a rate of at least"
             a, b, c, d = st.columns(4)
             lim = a.number_input("Limit", 0.001, 0.999, 0.90 if least else 0.10, 0.01, format="%.3f",
-                                 key="dpr_lim")
+                                 key=f"dpr_lim_{least}")
             exp = b.number_input("Expected true rate", 0.0, 1.0, 0.95 if least else 0.05, 0.01,
-                                 format="%.3f", key="dpr_exp")
+                                 format="%.3f", key=f"dpr_exp_{least}")
             conf = c.number_input("Confidence (one-sided)", 0.80, 0.999, 0.95, 0.005, format="%.3f",
                                   key="dpr_conf")
             power = d.number_input("Probability of success", 0.5, 0.99, 0.80, 0.05, key="dpr_pow")
@@ -402,7 +419,7 @@ def tool_profile(expert):
         st.warning("Choose at least one domain column.")
     if st.button("▶  Make the profile", type="primary", key="dpr_go", disabled=not dims):
         argv = _add([t["path"]], ("--patient", patient), ("--label", label),
-                    ("--positive", ",".join(pos) if pos else None), ("--positive-contains", contains),
+                    ("--positive", _join(pos) if pos else None), ("--positive-contains", contains),
                     ("--dim", dims))
         if lim is not None:
             _add(argv, ("--claim-at-least" if claim == "a rate of at least" else "--claim-at-most", lim),
@@ -463,7 +480,7 @@ def tool_threshold(expert):
                               key="dth_conf")
         boot = b.number_input("Patient resamples for the stability range (0 skips it)", 0, 20000, 1000,
                               100, key="dth_boot")
-    if st.button("▶  Certify", type="primary", key="dth_go", disabled=not (sens or spec)):
+    if st.button("▶  Certify", type="primary", key="dth_go", disabled=not (sens or spec) or where is None):
         argv = _add([t["path"], "--score", score, "--label", label], ("--positive", pos),
                     ("--patient", patient), ("--lower-is-positive", lower), ("--where", where),
                     ("--sensitivity-at-least", sens), ("--specificity-at-least", spec),
@@ -474,6 +491,10 @@ def tool_threshold(expert):
             st.session_state["dom_frozen_threshold"] = float(m.group(1))
             for k in ("dsg_thr", "dck_thr"):
                 st.session_state[k] = float(m.group(1))
+        else:                                # an earlier threshold belongs to another claim or table
+            for k in ("dom_frozen_threshold", "dsg_thr", "dck_thr"):
+                st.session_state.pop(k, None)
+            st.warning("This run certified no threshold, so none is frozen for stage 4.")
     if "dom_frozen_threshold" in st.session_state:
         st.success(f"Frozen threshold for stage 4: **{st.session_state['dom_frozen_threshold']!r}**")
     _show("dth_res")
@@ -540,9 +561,7 @@ def tool_subgroups(expert):
     where = _where("dsg_where", t, "Use only the validation rows", ("test", "validation"))
     a, b, c = st.columns(3)
     with a:
-        st.session_state.setdefault("dsg_thr", _frozen())
-        thr = st.number_input("Frozen threshold (from the certificate)", format="%.15g", key="dsg_thr",
-                              help="Filled in when a threshold was certified in this session.")
+        thr = _threshold_input("Frozen threshold (from the certificate)", "dsg_thr")
     with b:
         sens = _claim("Sensitivity at least", "dsg_sens")
     with c:
@@ -557,7 +576,8 @@ def tool_subgroups(expert):
                               key="dsg_conf")
         boot = b.number_input("Cluster bootstrap resamples (0: skip)", 0, 20000, 2000, 100,
                               key="dsg_boot")
-    if st.button("▶  Make the report", type="primary", key="dsg_go"):
+    if st.button("▶  Make the report", type="primary", key="dsg_go",
+                 disabled=thr is None or where is None):
         argv = _add([t["path"], "--score", score, "--label", label, "--threshold", repr(float(thr))],
                     ("--positive", pos), ("--patient", patient), ("--lower-is-positive", lower),
                     ("--where", where), ("--sensitivity-at-least", sens), ("--specificity-at-least", spec),
@@ -576,6 +596,7 @@ def tool_check(expert):
         return
     cols, info = t["cols"], t["info"]
     argv = [t["path"]]
+    ready = True
     st.markdown("**When is the model wrong?**")
     how = st.radio("From", ["a score, a label and the frozen threshold", "the model's output and the label",
                             "a right/wrong column"], horizontal=True, key="dck_how",
@@ -589,11 +610,11 @@ def tool_check(expert):
         with c:
             pos = _values("Positive values", info, lb, "dck_pos")
         with d:
-            st.session_state.setdefault("dck_thr", _frozen())
-            thr = st.number_input("Frozen threshold", format="%.15g", key="dck_thr")
+            thr = _threshold_input("Frozen threshold", "dck_thr")
         lower = st.checkbox("A lower score means positive", key="dck_lower")
-        _add(argv, ("--score", sc), ("--label", lb), ("--positive", pos), ("--threshold", repr(float(thr))),
+        _add(argv, ("--score", sc), ("--label", lb), ("--positive", pos), ("--threshold", None if thr is None else repr(float(thr))),
              ("--lower-is-positive", lower))
+        ready = thr is not None
     elif how.startswith("the model"):
         a, b = st.columns(2)
         with a:
@@ -615,10 +636,9 @@ def tool_check(expert):
     with b:
         kind = st.radio("It is", ["a number with a cut", "a pass/fail verdict"], horizontal=True,
                         key="dck_kind")
-    ready = True
     if kind == "a pass/fail verdict":
         acc = _values("Values that mean pass", info, chk, "dck_acc", ("pass", "ok", "1", "true", "yes"))
-        ready = bool(acc)
+        ready = ready and bool(acc)
         _add(argv, ("--check", chk), ("--accept-values", acc))
     else:
         a, b, c = st.columns(3)
@@ -640,7 +660,7 @@ def tool_check(expert):
                         ("calibration",))
             if not cw:
                 st.caption("Choose the rows the cut is set on.")
-            ready = bool(cw)
+            ready = ready and bool(cw)
             _add(argv, ("--cut-on", cw[0] if cw else None), ("--pass-share", share))
     st.markdown("**What to evaluate**")
     a, b = st.columns(2)
@@ -653,7 +673,9 @@ def tool_check(expert):
                    ("test", "validation", "external"))
     ref = _where("dck_ref", t, "Compare subgroups with a familiar part of the domain", (),
                  words=("device", "cart", "model", "site"))
-    if ref and "," in ref[0]:
+    if where is None or ref is None:
+        ready = False
+    if ref and len(next(csv.reader([ref[0].split("=", 1)[1]]))) > 1:
         st.error("The familiar part of the domain is one value; choose one.")
         ready = False
     dims = _dims("dck", t)

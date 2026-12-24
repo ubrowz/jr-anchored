@@ -32,7 +32,8 @@ Arguments:
        --patient COL          the independent unit; without it every row
                               counts as independent, which is rarely true
        --label COL            the reference label
-       --positive V[,V]       label values that count as positive (exact)
+       --positive V[,V]       label values that count as positive (exact);
+                              quote a value with a comma: '"AF, new",AF'
        --positive-contains T  a label is positive if it contains this text
        --claim-at-least L     claim to check, e.g. sensitivity >= 0.90
        --claim-at-most L      claim to check, e.g. failure rate <= 0.10

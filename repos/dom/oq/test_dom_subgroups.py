@@ -41,6 +41,10 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-SUB-023  300 simulated subgroups of 40 patients x 10 correlated
                   records, true sensitivity exactly at the limit -> at most
                   8 % called met and at most 8 % called not met (nominal 5 %)
+  TC-DOM-SUB-024  The same column in two --dim -> non-zero exit
+  TC-DOM-SUB-025  --where with a quoted value that contains a comma
+  TC-DOM-SUB-026  Unnamed first column (pandas index) -> read normally
+  TC-DOM-SUB-027  Labels '+' and '-' -> '-' is a value, not missing
 
 Numeric references: exact bounds and verdicts from the reference (Clopper-
 Pearson by bisection on the binomial CDF; the R script uses qbeta).
@@ -297,3 +301,29 @@ class TestDomSubgroups:
         verdicts = [summary_row(md, f"site = s{g:03d}")[4] for g in range(300)]
         met, bad = verdicts.count("met"), verdicts.count("**not met**")
         assert met <= 24 and bad <= 24, (met, bad)
+
+    def test_tc_dom_sub_024_dimension_given_twice(self):
+        r = run(SCRIPT, data("demo_ecg_predictions.csv"), "--score", "af_score", "--label", "af",
+                "--threshold", "0.6354", "--dim", "age=population:50,70", "--dim", "age=population:65")
+        assert r.returncode != 0
+        assert "column 'age' is given more than once" in combined(r)
+
+    def test_tc_dom_sub_025_value_with_a_comma(self, tmp_path):
+        sites = ["Paris", '"Boston, MA"', "Rome"]
+        p = write_table(tmp_path, "t.csv", self.HEAD, [[f"p{i}", 0.9, 1, sites[i % 3]] for i in range(90)])
+        md = report_text(run(SCRIPT, p, *self.ARGS, "--where", 'site=Paris,"Boston, MA"'))
+        assert '| Records | 60 (site in {"Boston, MA", Paris}) |' in md, md
+        md = report_text(run(SCRIPT, p, *self.ARGS, "--where", 'site="Boston, MA"'))
+        assert "| Records | 30 " in md, md
+
+    def test_tc_dom_sub_026_unnamed_index_column(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", [""] + self.HEAD, [[i] + r for i, r in enumerate(self._rows())])
+        md = report_text(run(SCRIPT, p, *self.ARGS))
+        assert "| Positive / negative records | 30 / 30 |" in md, md
+
+    def test_tc_dom_sub_027_plus_minus_labels(self, tmp_path):
+        rows = [[a, b, "+" if y else "-", s] for a, b, y, s in self._rows()]
+        p = write_table(tmp_path, "t.csv", self.HEAD, rows)
+        md = report_text(run(SCRIPT, p, *self.ARGS, "--positive", "+"))
+        assert "| Positive / negative records | 30 / 30 |" in md, md
+        assert "Left out" not in md

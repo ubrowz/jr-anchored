@@ -210,6 +210,10 @@ _hash_input_files() {
       resolved="$(cd "$(dirname "$arg")" && pwd)/$(basename "$arg")"
     elif [[ -f "$CALL_DIR/$arg" ]]; then
       resolved="$CALL_DIR/$arg"
+    elif [[ "$arg" == *=* && -f "${arg#*=}" ]]; then          # NAME=PATH
+      resolved="$(cd "$(dirname "${arg#*=}")" && pwd)/$(basename "${arg#*=}")"
+    elif [[ "$arg" == *=* && -f "$CALL_DIR/${arg#*=}" ]]; then
+      resolved="$CALL_DIR/${arg#*=}"
     fi
     if [[ -n "$resolved" ]]; then
       hash=$(shasum -a 256 "$resolved" | cut -d' ' -f1)

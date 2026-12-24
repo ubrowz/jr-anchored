@@ -138,7 +138,7 @@ for (v in list(list(sens_lim, "--sensitivity-at-least"), list(spec_lim, "--speci
 if (confidence <= 0.5 || confidence >= 1) dom_stop("--confidence must be in (0.5, 1), e.g. 0.95.")
 if (boot < 0 || boot != floor(boot)) dom_stop("--boot must be a whole number >= 0.")
 
-dims <- lapply(dim_specs, dom_parse_dim)
+dims <- dom_parse_dims(dim_specs)
 data <- dom_read_predictions(table_path, score, label, positive, patient,
                              lower_is_positive, where)
 for (d in dims) {
@@ -310,7 +310,9 @@ out <- c(
   sprintf("| Claim per subgroup | %s, one-sided %s |", claim, conf_txt),
   sprintf("| AUROC, all records (no claim) | %s |", dom_p3(overall$auc)), "")
 for (why in names(data$skipped)) out <- c(out, sprintf("Left out: %d records (%s).", data$skipped[[why]], why))
-if (length(data$skipped)) out <- c(out, "")
+notes <- data$notes(c(score, label, patient, vapply(dims, function(d) d$column, "")))
+if (length(notes)) out <- c(out, paste("Note:", notes))
+if (length(data$skipped) || length(notes)) out <- c(out, "")
 
 every <- unlist(groups, recursive = FALSE, use.names = FALSE)
 is_judged <- vapply(every, judged, TRUE)

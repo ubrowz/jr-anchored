@@ -58,11 +58,52 @@ dom_g <- function(x) sprintf("%g", x)
 # Reading a table
 # ---------------------------------------------------------------------------
 
-dom_clean <- function(v) {
+dom_squeeze <- function(v) trimws(gsub("\\s+", " ", v))
+
+# Collapse white space and blank the words for "missing", except those in
+# `keep` (values the user named for this column) and "-" in a "+" / "-" column.
+dom_clean <- function(v, keep = character(0)) {
   v[is.na(v)] <- ""
-  v <- trimws(gsub("\\s+", " ", v))
-  v[tolower(v) %in% DOM_MISSING] <- ""
+  v <- dom_squeeze(v)
+  keep <- tolower(dom_squeeze(keep))
+  if ("+" %in% v) keep <- c(keep, "-")
+  v[tolower(v) %in% setdiff(DOM_MISSING, keep)] <- ""
   v
+}
+
+# Words that can be a real value in one table and "missing" in another: the
+# reports say so when one of these was read as missing.
+DOM_AMBIGUOUS <- c("none", "null", "?", "-")
+
+# One line per column of `cols` in which such a word was read as missing.
+dom_missing_notes <- function(df, cols) {
+  m <- attr(df, "read_as_missing")
+  unlist(lapply(unique(cols), function(c) {
+    if (is.null(m[[c]])) return(NULL)
+    sprintf("In '%s', %s read as missing.", c,
+            paste(sprintf("'%s' (%d records)", names(m[[c]]), as.integer(m[[c]])), collapse = " and "))
+  }))
+}
+
+# 'A,B' -> c("A", "B"). A value that contains a comma goes in double quotes,
+# with a quote inside it doubled: 'Paris,"Boston, MA"'.
+dom_split_values <- function(s) {
+  out <- character(0)
+  repeat {
+    m <- regmatches(s, regexec("^ *\"((?:[^\"]|\"\")*)\" *(?:,|$)", s, perl = TRUE))[[1]]
+    v <- if (length(m)) gsub("\"\"", "\"", m[2], fixed = TRUE) else sub(",.*$", "", s)
+    used <- if (length(m)) nchar(m[1]) else nchar(v) + 1L
+    more <- if (length(m)) endsWith(m[1], ",") else grepl(",", s, fixed = TRUE)
+    out <- c(out, dom_squeeze(v))
+    s <- substring(s, used + 1L)
+    if (!more || !nzchar(s)) return(out)
+  }
+}
+
+# Values for display: quoted only where a comma would make them ambiguous.
+dom_join_values <- function(v) {
+  v <- sort(unique(v))
+  paste(ifelse(grepl(",", v, fixed = TRUE), paste0("\"", v, "\""), v), collapse = ", ")
 }
 
 # '0.0' -> '0' so numeric codes read as codes.
@@ -130,8 +171,9 @@ dom_check_table <- function(path, lines, sep) {
 
 # Read CSV, TSV, semicolon- or pipe-separated text; every column as text.
 # The delimiter is the candidate that occurs most often in the header line.
-# A file that cannot be read completely stops the script.
-dom_read_table <- function(path) {
+# A file that cannot be read completely stops the script. named: list of
+# column = values the user named, which are never read as missing.
+dom_read_table <- function(path, named = list()) {
   if (!file.exists(path)) dom_stop(paste("File not found:", path))
   if (any(readBin(path, "raw", n = file.size(path)) == as.raw(0))) {
     dom_stop(sprintf("%s: not a plain text file (it may be UTF-16 or a spreadsheet). Save it as 'CSV UTF-8' and run again.", path))
@@ -156,7 +198,15 @@ dom_read_table <- function(path) {
     dom_stop(sprintf("%s: read %d of %d records; the file is not a regular table.", path, nrow(df), n_records))
   }
   names(df) <- trimws(names(df))
-  for (j in seq_along(df)) df[[j]] <- dom_clean(df[[j]])
+  as_missing <- list()
+  for (j in seq_along(df)) {
+    raw <- tolower(dom_squeeze(df[[j]]))
+    keep <- unlist(named[names(named) == names(df)[j]], use.names = FALSE)
+    df[[j]] <- dom_clean(df[[j]], as.character(keep))
+    lost <- raw[df[[j]] == "" & raw %in% DOM_AMBIGUOUS]
+    if (length(lost) && nzchar(names(df)[j])) as_missing[[names(df)[j]]] <- table(lost)
+  }
+  attr(df, "read_as_missing") <- as_missing
   df
 }
 
@@ -167,9 +217,15 @@ dom_parse_where <- function(specs) {
       dom_stop(sprintf("cannot read --where '%s'; use COLUMN=VALUE[,VALUE]", s))
     }
     col <- trimws(sub("=.*$", "", s))
-    vals <- trimws(strsplit(sub("^[^=]*=", "", s), ",", fixed = TRUE)[[1]])
+    vals <- dom_split_values(sub("^[^=]*=", "", s))
     list(col = col, vals = vals)
   })
+}
+
+# The values named in --where style arguments, as column = values.
+dom_named_values <- function(specs) {
+  f <- dom_parse_where(specs)
+  stats::setNames(lapply(f, function(x) x$vals), vapply(f, function(x) x$col, ""))
 }
 
 # Read a predictions table into a data frame of cases with columns
@@ -178,7 +234,10 @@ dom_parse_where <- function(specs) {
 dom_read_predictions <- function(path, score, label, positive = NULL,
                                  patient = NULL, lower_is_positive = FALSE,
                                  where = character(0)) {
-  df <- dom_read_table(path)
+  named <- dom_named_values(where)
+  if (length(positive)) named <- c(named, stats::setNames(list(positive), label))
+  df <- dom_read_table(path, named)
+  table_read <- df
   cols <- names(df)
   for (c in c(score, label, patient)) {
     if (!(c %in% cols)) {
@@ -215,8 +274,9 @@ dom_read_predictions <- function(path, score, label, positive = NULL,
     positive = dom_normalise(df[[label]]) %in% pos_values,
     patient = pid, stringsAsFactors = FALSE)
   filt_txt <- vapply(filters, function(f)
-    sprintf("%s in {%s}", f$col, paste(sort(unique(f$vals)), collapse = ", ")), "")
-  list(cases = cases, rows = df, lower_is_positive = lower_is_positive,
+    sprintf("%s in {%s}", f$col, dom_join_values(f$vals)), "")
+  list(notes = function(cols) dom_missing_notes(table_read, cols),
+       cases = cases, rows = df, lower_is_positive = lower_is_positive,
        skipped = skipped, filters = filt_txt)
 }
 
@@ -456,6 +516,17 @@ dom_parse_dim <- function(spec) {
     sort(v)
   } else numeric(0)
   list(column = col, name = col, dimension = dim, edges = e)
+}
+
+# Results are kept per column, so a column can be given only once.
+dom_parse_dims <- function(specs) {
+  dims <- lapply(specs, dom_parse_dim)
+  cols <- vapply(dims, function(d) d$column, "")
+  if (anyDuplicated(cols)) {
+    dom_stop(sprintf("--dim: column '%s' is given more than once; put all its band edges in one --dim",
+                     cols[anyDuplicated(cols)]))
+  }
+  dims
 }
 
 # The level of each row for a dimension; "" for missing.

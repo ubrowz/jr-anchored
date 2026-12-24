@@ -45,7 +45,8 @@ Arguments:
        --cut-on COL=V[,V]    or set the cut on these rows so that
                              --pass-share of them pass (default 0.95)
        Scope and claim:
-       --where COL=V[,V]     evaluate only these rows (repeatable)
+       --where COL=V[,V]     evaluate only these rows (repeatable). Quote a
+                             value with a comma: 'site="Boston, MA",Paris'
        --reference COL=V     the familiar part of the domain to compare
                              subgroups with (default: all records)
        --error-at-most L     claim: error among passed cases at most L

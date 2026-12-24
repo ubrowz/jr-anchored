@@ -38,6 +38,9 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-DUP-020  --review not a whole number >= 0 -> non-zero exit
   TC-DOM-DUP-021  Direct Rscript call without RENV_PATHS_ROOT -> non-zero
   TC-DOM-DUP-022  Training table with a stray quote -> stops, no report
+  TC-DOM-DUP-023  Identifier column empty in either table -> non-zero exit
+  TC-DOM-DUP-024  Some rows without an identifier -> counted in the report
+  TC-DOM-DUP-025  --test NAME=PATH -> the run log has the SHA-256 of the file
 
 Scope (decided 2026-12-23): v1 has the ids and files checks only. The
 prototype's image, signal and vector similarity checks need unpinned
@@ -55,7 +58,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from conftest import run, combined, data, report_path, report_text, same_report, write_table, run_direct_rscript
+from conftest import run, combined, data, report_path, report_text, same_report, write_table, run_log, run_direct_rscript
 
 SCRIPT = "jrc_dom_dupcheck.R"
 TRAIN, EXT, SITEB = data("dup_files/train"), data("dup_files/external"), data("dup_files/siteB")
@@ -241,3 +244,34 @@ class TestDomDupcheck:
         r = run(SCRIPT, "ids", "--reference", ref, "--test", f"t={tst}", "--column", "patient_id")
         assert r.returncode != 0
         assert "line 5 has a stray" in combined(r) and "Report written" not in combined(r)
+
+    def _ids(self, folder, name, ids):
+        return write_table(folder, name, ["patient_id", "x"], [[v, 1] for v in ids])
+
+    def test_tc_dom_dup_023_empty_identifier_column(self, tmp_path):
+        full = self._ids(tmp_path, "full.csv", [f"p{i}" for i in range(10)])
+        none = self._ids(tmp_path, "none.csv", [""] * 10)
+        for ref, tst in ((none, full), (full, none)):
+            r = run(SCRIPT, "ids", "--reference", ref, "--test", f"t={tst}", "--column", "patient_id")
+            assert r.returncode != 0
+            assert "column 'patient_id' has no identifiers" in combined(r)
+            assert "Report written" not in combined(r)
+
+    def test_tc_dom_dup_024_rows_without_identifier_are_reported(self, tmp_path):
+        ref = self._ids(tmp_path, "ref.csv", ["a", "b", "", "", "c"])
+        tst = self._ids(tmp_path, "tst.csv", ["x", "y"])
+        md = report_text(run(SCRIPT, "ids", "--reference", ref, "--test", f"t={tst}", "--column", "patient_id"))
+        assert "**Not compared:** 2 of 5 rows of ref.csv have no identifier in 'patient_id'." in md, md
+        assert "rows of tst.csv" not in md
+
+    def test_tc_dom_dup_025_named_test_file_is_in_the_run_log(self, tmp_path):
+        name = f"tst_{os.getpid()}.csv"
+        ref = self._ids(tmp_path, "ref.csv", ["a", "b"])
+        tst = self._ids(tmp_path, name, ["x", "y"])
+        r = run(SCRIPT, "ids", "--reference", ref, "--test", f"t={tst}", "--column", "patient_id")
+        assert r.returncode == 0, combined(r)
+        with open(run_log(), encoding="utf-8", errors="replace") as fh:
+            entries = [l.rstrip("\n").split("\t") for l in fh if name in l and "jrrun_input" in l]
+        with open(tst, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        assert entries and entries[-1][-1] == digest, entries

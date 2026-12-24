@@ -243,7 +243,9 @@ out <- c(
   sprintf("| Score direction | %s |", if (lower_is_positive) "lower score = positive" else "higher score = positive"),
   sprintf("| Confidence | one-sided %s |", conf_txt), "")
 for (why in names(data$skipped)) out <- c(out, sprintf("Left out: %d records (%s).", data$skipped[[why]], why))
-if (length(data$skipped)) out <- c(out, "")
+notes <- data$notes(c(score, label, patient))
+if (length(notes)) out <- c(out, paste("Note:", notes))
+if (length(data$skipped) || length(notes)) out <- c(out, "")
 
 names_of <- list(sens = c("sensitivity", "positives", "missed"),
                  spec = c("specificity", "negatives", "flagged"))

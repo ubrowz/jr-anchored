@@ -166,12 +166,20 @@ content_keys <- function(paths) {
   key
 }
 
+no_id <- character(0)                         # tables with rows that have no identifier
 read_ids <- function(path, col) {
   df <- dom_read_table(path)
   if (!(col %in% names(df))) {
     dom_stop(sprintf("%s: no column '%s'; available: %s", path, col, paste(names(df), collapse = ", ")))
   }
   v <- df[[col]]
+  if (!any(v != "")) {
+    dom_stop(sprintf("%s: column '%s' has no identifiers, so nothing can be compared", path, col))
+  }
+  if (any(v == "")) {
+    no_id <<- c(no_id, sprintf("**Not compared:** %d of %d rows of %s have no identifier in '%s'.",
+                               sum(v == ""), length(v), basename(path), col))
+  }
   dom_normalise_number(v[v != ""])
 }
 
@@ -245,6 +253,7 @@ for (r in results) {
   L <- c(L, sprintf("| %s | %s | %s | %s | %s |", r$name, comma(r$n), comma(r$matched), dom_pct(share, 1), within))
 }
 L <- c(L, "")
+for (t in no_id) L <- c(L, t, "")
 bad <- Filter(function(r) r$matched > 0, results)
 if (length(bad)) {
   L <- c(L, paste0("**Not independent.** ",

@@ -30,7 +30,7 @@
 #   refuses the errors      refuses >= 20 %, refused cases >= 2 x as often
 #                           wrong as passed ones (the check works there)
 #   refuses for nothing     refuses >= 20 % with refused cases < 1.5 x as
-#                           often wrong (costs availability, protects nothing)
+#                           often wrong, or never wrong (costs availability, protects nothing)
 #   weak relation           AUROC of the check value for an error < 0.70
 #
 # and gives a table of stricter and looser cuts (pass shares 100 % .. 50 %).
@@ -164,7 +164,11 @@ LIM <- if (is.na(a$error_at_most)) NULL else a$error_at_most
 # Reading
 # ---------------------------------------------------------------------------
 
-rows <- dom_read_table(a$table)
+rows <- dom_read_table(a$table, c(
+  dom_named_values(c(a$where, a$cut_on, a$reference)),
+  stats::setNames(list(a$accept_values), a$check),
+  if (!is.null(a$correct)) stats::setNames(list(a$correct_value), a$correct),
+  if (!is.null(a$label)) stats::setNames(list(a$positive), a$label)))
 cols <- names(rows)
 if (!(a$check %in% cols)) {
   dom_stop(sprintf("--check column '%s' is not in the table; columns are: %s", a$check, paste(cols, collapse = ", ")))
@@ -174,6 +178,8 @@ need <- function(...) {
     if (!(c %in% cols)) dom_stop(sprintf("column '%s' is not in the table; columns are: %s", c, paste(cols, collapse = ", ")))
   }
 }
+
+need(a$patient)
 
 # Number or NA (prototype number(): NaN counts as missing).
 num_or_na <- function(v) {
@@ -246,15 +252,14 @@ for (r in which(keep)) {
 }
 if (!any(use)) dom_stop("no records left after reading and filtering")
 pid <- if (!is.null(a$patient)) rows[[a$patient]] else rep("", nrow(rows))
-if (!is.null(a$patient) && !(a$patient %in% cols)) pid <- rep("", nrow(rows))
 pid[pid == ""] <- paste0("#row", which(pid == "") - 1L)
 idx_all <- which(use)
 items <- data.frame(error = err[idx_all], value = value[idx_all], accepted = accepted[idx_all],
                     patient = pid[idx_all], stringsAsFactors = FALSE)
 item_rows <- rows[idx_all, , drop = FALSE]
-filt_txt <- vapply(filters, function(f) sprintf("%s in {%s}", f$col, paste(sort(unique(f$vals)), collapse = ", ")), "")
+filt_txt <- vapply(filters, function(f) sprintf("%s in {%s}", f$col, dom_join_values(f$vals)), "")
 
-dims <- lapply(a$dim, dom_parse_dim)
+dims <- dom_parse_dims(a$dim)
 for (d in dims) {
   if (!(d$column %in% cols)) dom_stop(sprintf("--dim column '%s' is not in the table", d$column))
 }
@@ -342,7 +347,7 @@ findings <- function() {
         p <- if (g$passed$n > 0) g$passed$est else ref_err
         r <- g$refused$est
         if (r >= CATCH_FACTOR * p && r > p) catch[[dim]] <- c(catch[[dim]], list(g))
-        else if (r < NOTHING_FACTOR * p) nothing[[length(nothing) + 1]] <- list(dim = dim, g = g)
+        else if (r == 0 || r < NOTHING_FACTOR * p) nothing[[length(nothing) + 1]] <- list(dim = dim, g = g)
       }
     }
   }
@@ -425,7 +430,10 @@ out <- c(
          if (!is.null(LIM)) sprintf("error \u2264 %s, one-sided %s", dom_g(LIM), dom_pct(confidence)) else "none (descriptive)", " |"),
   "")
 for (why in names(skipped)) out <- c(out, sprintf("Note: %d records \u2014 %s.", skipped[[why]], why))
-if (length(skipped)) out <- c(out, "")
+notes <- dom_missing_notes(rows, c(a$check, a$correct, a$pred, a$score, a$label, a$patient,
+                                   vapply(dims, function(d) d$column, "")))
+if (length(notes)) out <- c(out, paste("Note:", notes))
+if (length(skipped) || length(notes)) out <- c(out, "")
 
 out <- c(out, "## Does the check refuse the errors?", "",
          "| Cases | Records | Errors | Error rate | Upper bound |", "| --- | --- | --- | --- | --- |")
