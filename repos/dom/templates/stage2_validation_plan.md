@@ -49,7 +49,7 @@ Command used: `jrc_clinical_dx_ss --method hypothesis --exact --sens-goal [limit
 
 Rules:
 
-- **Count independent units.** One case per patient in the validation set, or a bootstrap over patients and sites.
+- **Count independent units.** The numbers above are patients, not records. Plan one case per patient; if patients have several records, the bounds still count patients (`jrc_dom_subgroups --patient`), so extra records of the same patients do not replace missing patients.
 - **Plan with the "Planned" number**, not the floor. Between the floor and the planned number a subgroup is *underpowered*: the claim can be proved, but with less than the planned probability. Below the floor it *cannot be proved*, not even with no misses (`jrc_dom_profile` marks each subgroup this way).
 - **No subgroup is pooled to reach its number.** If a subgroup falls short, its claim waits.
 - **Enrichment is allowed** to reach the positives (include all confirmed positives plus a random sample of negatives). Sensitivity and specificity stay valid; predictive values must then be recalculated for the real prevalence.
@@ -67,9 +67,9 @@ Before use (stage 3): duplicate check of calibration and validation cases agains
 
 ## 5. Frozen analysis plan
 
-1. **Freeze.** Record the model version, its file hash and the threshold from the calibration set, chosen with `jrc_dom_threshold` (attach the certificate).
+1. **Freeze.** Record the model version, its file hash and the threshold from the calibration set, chosen with `jrc_dom_threshold` (attach the certificate). Copy the threshold exactly as printed; do not round it.
 2. **Run-time checks.** List every check that can refuse a case (quality, domain, plausibility). Each is applied before the model and validated in this study: the share it refuses, and the error among refused and accepted cases, per subgroup (`jrc_dom_check`). Fix the check's cut here, before the validation data are opened.
-3. **Primary analysis.** Per subgroup with a claim: the criterion with its exact one-sided bound, and a patient-cluster bound where patients have several records (`jrc_dom_subgroups`; its "all records" row gives the bound for the whole set). Pooled result with a bootstrap over sites.
+3. **Primary analysis.** Per subgroup with a claim: the criterion with its exact one-sided bound, on the number of independent patients where patients have several records (`jrc_dom_subgroups --patient`; its "all records" row gives the bound for the whole set). Pooled result with a bootstrap over sites.
 4. **Secondary analysis, without a claim.** [AUROC per subgroup; error per age band, sex, quality flag; per class for multi-class outputs; predictive values at the real prevalence.]
 5. **Decision.** A subgroup that meets every criterion enters the intended use. One that misses any criterion is excluded or waits for more data. No criterion is changed after the data are seen.
 6. **Run once.** The analysis code runs once on the validation set; every number in the report traces back to that run.
