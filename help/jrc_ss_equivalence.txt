@@ -24,8 +24,8 @@ Output:
        difference-test sample size (jrc_ss_paired) for comparison.
 
        Note: n is the number of pairs, not the total number of observations.
-       Equivalence testing typically requires more samples than difference testing
-       for the same delta and SD.
+       The sample size is exact for the TOST procedure and assumes that the true
+       difference is zero. If a real difference is expected, more pairs are needed.
 
        Important: demonstrating equivalence is NOT the same as failing to detect
        a difference. A non-significant difference test does not establish

@@ -21,8 +21,8 @@ What this script does:
        with jrc_as_evaluate. Accept if Q >= k.
 
        For --sides 2 (two-sided): the plan applies k to both LSL and USL
-       simultaneously. The total fraction nonconforming p is split equally across
-       both tails (each tail gets p/2). When evaluating with jrc_as_evaluate,
+       simultaneously. Both risks hold however the fraction nonconforming p is
+       divided over the two limits. When evaluating with jrc_as_evaluate,
        supply both --lsl and --usl; the lot is accepted only if both Q_L >= k
        and Q_U >= k.
 
@@ -72,10 +72,10 @@ Interpretation guidance:
 
        For two-sided plans (--sides 2): k is applied to BOTH limits. When
        evaluating with jrc_as_evaluate, supply both --lsl and --usl.
-       The two-sided OC is an approximation: the fraction defective is split
-       equally over both limits and the sides are treated as independent
-       (Pa = Pa_one_side(p/2)^2). The ISO 3951 / ANSI Z1.9 two-sided M-method
-       is not implemented.
+       The two-sided OC is exact for this rule. The table and plot show the
+       lowest and highest Pa over all divisions of p over the two limits; the
+       printed risks are the worst cases. The ISO 3951 / ANSI Z1.9 two-sided
+       M-method is not implemented.
 
 Example:
        jrc_as_variables 500 0.01 0.10

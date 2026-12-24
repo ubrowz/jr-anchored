@@ -1,0 +1,285 @@
+{
+"jrc_as_attributes.R": [
+  {"args": ["500", "0.01", "0.1", "--alpha", "0.05", "--beta", "0.1"], "checks": [["Sample size \\(n\\):", [51.0], 0], ["Acceptance number \\(c\\):", [2.0], 0], ["risk \\(α\\):", [0.008654634], 6e-05], ["risk +\\(β\\):", [0.0917797643], 6e-05]]},
+  {"args": ["5000", "0.01", "0.05", "--alpha", "0.05", "--beta", "0.1"], "checks": [["Sample size \\(n\\):", [132.0], 0], ["Acceptance number \\(c\\):", [3.0], 0], ["risk \\(α\\):", [0.0442525058], 6e-05], ["risk +\\(β\\):", [0.0992283044], 6e-05]]},
+  {"args": ["1000", "0.004", "0.065", "--alpha", "0.05", "--beta", "0.1"], "checks": [["Sample size \\(n\\):", [59.0], 0], ["Acceptance number \\(c\\):", [1.0], 0], ["risk \\(α\\):", [0.0235447688], 6e-05], ["risk +\\(β\\):", [0.0967368206], 6e-05]]},
+  {"args": ["5000", "0.01", "0.06", "--alpha", "0.01", "--beta", "0.05"], "checks": [["Sample size \\(n\\):", [173.0], 0], ["Acceptance number \\(c\\):", [5.0], 0], ["risk \\(α\\):", [0.008294533], 6e-05], ["risk +\\(β\\):", [0.048979966], 6e-05]]},
+  {"args": ["5000", "0.01", "0.05"], "checks": ["Stage 1: sample n1 = 69   Accept if d1 ≤ 0   Reject if d1 > 3", "Stage 2: sample n2 = 69   Accept if d1+d2 ≤ 3", ["Double[\\s\\S]*risk .α.:", [0.0480189707], 6e-05], ["ASN at AQL \\(p = [\\d.]+\\):", [103.155276929], 0.06]]},
+  {"args": ["5000", "0.01", "0.05"], "checks": ["Stage 1: sample n1 = 69   Accept if d1 ≤ 0   Reject if d1 > 3", "Stage 2: sample n2 = 69   Accept if d1+d2 ≤ 3", ["Double[\\s\\S]*risk  .β.:", [0.0949269907], 6e-05], ["ASN at RQL \\(p = [\\d.]+\\):", [104.599082775], 0.06]]}
+],
+"jrc_as_evaluate.R": [
+  {"args": ["oq/shared/known_answers/x.csv", "--type", "variables", "--k", "1.8", "--lsl", "7.5", "--usl", "12.5"], "checks": [["Q_L = [^/]*/ [\\d.]+ =", [2.4334430758], 0.0006], ["Q_U = [^/]*/ [\\d.]+ =", [2.0483288924], 0.0006], "Verdict: ACCEPT"]}
+],
+"jrc_as_oc_curve.R": [
+  {"args": ["80", "2", "--lot-size", "500", "--aql", "0.01", "--rql", "0.08"], "checks": [["\\n +0.010 ", [0.9689805022], 6e-05], ["\\n +0.020 ", [0.7951511998], 6e-05], ["\\n +0.050 ", [0.2057936486], 6e-05], ["\\n +0.080 ", [0.0295353673], 6e-05], ["\\n +0.100 ", [0.0067152953], 6e-05]]},
+  {"args": ["50", "1"], "checks": [["\\n +0.010 ", [0.9105646869], 6e-05], ["\\n +0.050 ", [0.2794317523], 6e-05], ["\\n +0.100 ", [0.0337858597], 6e-05]]}
+],
+"jrc_as_variables.R": [
+  {"args": ["500", "0.01", "0.1", "--alpha", "0.05", "--beta", "0.1", "--sides", "1"], "checks": [["Sample size \\(n\\):", [21.0], 0], ["constant \\(k\\):", [1.7607834427], 0.00015], ["Achieved producer's risk \\(α\\):", [0.05], 0.00015], ["Achieved consumer's risk +\\(β\\):", [0.0955663282], 0.00015]]},
+  {"args": ["5000", "0.0065", "0.04", "--alpha", "0.05", "--beta", "0.1", "--sides", "1"], "checks": [["Sample size \\(n\\):", [52.0], 0], ["constant \\(k\\):", [2.0819652728], 0.00015], ["Achieved producer's risk \\(α\\):", [0.05], 0.00015], ["Achieved consumer's risk +\\(β\\):", [0.0966188478], 0.00015]]},
+  {"args": ["500", "0.01", "0.1", "--alpha", "0.05", "--beta", "0.1", "--sides", "2"], "checks": [["Sample size \\(n\\):", [31.0], 0], ["constant \\(k\\):", [1.8464226579], 0.00015], ["Achieved producer's risk \\(α\\):", [0.05], 0.00015], ["Achieved consumer's risk +\\(β\\):", [0.0999425332], 0.00015]]},
+  {"args": ["500", "0.1", "0.35", "--alpha", "0.1", "--beta", "0.1", "--sides", "2"], "checks": [["Sample size \\(n\\):", [32.0], 0], ["constant \\(k\\):", [1.0095731055], 0.00015], ["Achieved producer's risk \\(α\\):", [0.1], 0.00015], ["Achieved consumer's risk +\\(β\\):", [0.0977037355], 0.00015]]},
+  {"args": ["5000", "0.0065", "0.04", "--alpha", "0.05", "--beta", "0.05", "--sides", "2"], "checks": [["Sample size \\(n\\):", [137.0], 0], ["constant \\(k\\):", [2.2238038245], 0.00015], ["Achieved producer's risk \\(α\\):", [0.05], 0.00015], ["Achieved consumer's risk +\\(β\\):", [0.0493339818], 0.00015]]}
+],
+"jrc_bland_altman.R": [
+  {"args": ["oq/shared/known_answers/x.csv", "value", "oq/shared/known_answers/y.csv", "value"], "checks": [["  bias", [0.691645, 0.5902509487, 0.7930390513], 0.00011], ["upper LoA", [1.3130303899, 1.1374107415, 1.4886500383], 0.00011], ["lower LoA", [0.0702596101, -0.1053600383, 0.2458792585], 0.00011]]}
+],
+"jrc_cap_nonnormal.R": [
+  {"args": ["oq/shared/known_answers/lognormal.csv", "value", "0.1", "15", "--dist", "lognormal"], "checks": [["low tail\\):", [0.4845786947], 0.001], ["\\(median\\):", [2.8246118362], 0.001], ["high tail\\):", [16.4646776921], 0.001], ["Ppk \\(percentile\\):", [0.892619456], 0.001]]},
+  {"args": ["oq/shared/known_answers/lognormal.csv", "value", "0.1", "15", "--dist", "weibull"], "checks": [["low tail\\):", [0.1293754995], 0.003], ["\\(median\\):", [3.1166441865], 0.003], ["high tail\\):", [9.8391597453], 0.003], ["Ppk \\(percentile\\):", [1.0098335646], 0.001]]}
+],
+"jrc_cap_normal.R": [
+  {"args": ["oq/shared/known_answers/x.csv", "value", "7", "14"], "checks": [["within, MR/d2\\):", [0.9820603746], 0.0002], ["\n +Cp:", [1.1879785569], 0.0002], ["Cpk:", [1.0911829127], 0.0002], ["\n +Pp:", [1.0457467926], 0.0002], ["Ppk:", [0.9605400909], 0.0002], ["PPM out-of-spec:", [589.0556116531], 0.6], ["Cpm \\(Taguchi\\):", [1.0131694603], 6e-05]]}
+],
+"jrc_cap_sixpack.R": [
+  {"args": ["oq/shared/known_answers/x.csv", "value", "7", "14"], "checks": [["Cpk:", [1.0911829127], 0.0002], ["\n +Pp:", [1.0457467926], 0.0002], ["Ppk:", [0.9605400909], 0.0002]]},
+  {"args": ["oq/shared/known_answers/x.csv", "value", "7", "14"], "checks": [["Cpm \\(Taguchi\\):", [1.0131694603], 6e-05], ["PPM OOS:", [589.0556116531], 0.06]]}
+],
+"jrc_capability.R": [
+  {"args": ["oq/shared/known_answers/x.csv", "value", "7", "14"], "checks": [["CI on sigma:", [0.9138807426, 1.4325087263], 0.00011], ["Cp/Pp", [1.0457467926, 0.8144220312, 1.2766071242], 0.00011], ["Cpk/Ppk", [0.9605400909, 0.7236643488, 1.197415833], 0.0002]]}
+],
+"jrc_clinical_ancova.R": [
+  {"args": ["repos/clinical/oq/data/ancova_anorexia.csv", "--covariates", "prewt", "--conf", "0.9"], "checks": [["\ngroup +F =", [7.8680789246], 0.0006], ["\nprewt +coef =", [0.4344611504, 0.1611823619], 6e-05], ["\\nCBT +adj\\. mean =", [85.5743283143, 1.2966091734, 83.4121387976, 87.736517831], 6e-05], ["\\nCont +adj\\. mean =", [81.4772627862, 1.3753853247, 79.1837083434, 83.770817229], 6e-05], ["\\nFT +adj\\. mean =", [90.1373909672, 1.6976244568, 87.3064794799, 92.9683024545], 6e-05], ["\\nCBT - Cont +diff =", [4.0970655281, 0.1444318659, 8.0496991902], 0.00011], ["\\nCBT - FT +diff =", [-4.5630626529, -9.0163651636, -0.1097601423], 0.00011], ["\\nCont - FT +diff =", [-8.660128181, -13.2382903342, -4.0819660278], 0.00011]]}
+],
+"jrc_clinical_compare_means.R": [
+  {"args": ["oq/shared/known_answers/two_means.csv", "--test", "welch", "--conf", "0.95"], "checks": [["Mean difference \\([^)]*\\) *:", [-0.4282, -1.22420102, 0.36780102], 6e-05], ["Cohen's d +:", [-0.278029546], 6e-05]]},
+  {"args": ["oq/shared/known_answers/two_means.csv", "--test", "student", "--conf", "0.9"], "checks": [["Mean difference \\([^)]*\\) *:", [-0.4282, -1.0929068778, 0.2365068778], 6e-05], ["Cohen's d +:", [-0.278029546], 6e-05]]},
+  {"args": ["repos/clinical/oq/data/means_plantgrowth.csv"], "checks": [["\nF =", [4.8460878624], 6e-05], ["df = 2, 27 +p =", [0.0159099583], 6e-06]]},
+  {"args": ["repos/clinical/oq/data/means_sleep_student1908.csv"], "checks": [["\nt =", [-1.8608134675], 6e-05], ["df = 17.7765 +p =", [0.07939], 6e-06], ["\nW = [\\d.]+ +p =", [0.0658165364], 6e-06]]}
+],
+"jrc_clinical_compare_props.R": [
+  {"args": ["repos/clinical/oq/data/props_2x2_constructed.csv", "--conf", "0.95"], "checks": [["Risk difference[^:]*:", [-0.15, -0.2638636181, -0.0361363819], 6e-05], ["Risk ratio[^:]*:", [0.5, 0.2872194531, 0.8704145811], 6e-05], ["Odds ratio[^:]*:", [0.4117647059, 0.2053251254, 0.825764371], 6e-05], ["Chi-square[^\n]*p =", [0.0177559226], 6e-06]]},
+  {"args": ["repos/clinical/oq/data/props_2x2_constructed.csv", "--conf", "0.9", "--no-correction"], "checks": [["Risk difference[^:]*:", [-0.15, -0.2455573606, -0.0544426394], 6e-05], ["Risk ratio[^:]*:", [0.5, 0.3139937989, 0.7961940678], 6e-05], ["Odds ratio[^:]*:", [0.4117647059, 0.229630193, 0.738361845], 6e-05], ["Chi-square[^\n]*p =", [0.0110851664], 6e-06]]}
+],
+"jrc_clinical_coxph.R": [
+  {"args": ["repos/clinical/oq/data/coxph_lung_therneau.csv", "--covariates", "age,sex", "--ties", "efron", "--conf", "0.95"], "checks": [["\nage ", [1.0171914324, 0.9989685803, 1.0357466998], 6e-05], ["\nsex ", [0.5985659788, 0.4310935776, 0.8310985122], 6e-05]]},
+  {"args": ["repos/clinical/oq/data/coxph_lung_therneau.csv", "--covariates", "age,sex", "--ties", "breslow", "--conf", "0.9"], "checks": [["\nage ", [1.0171584326, 1.0018458267, 1.0327050824], 6e-05], ["\nsex ", [0.5989574046, 0.4547464008, 0.7889011808], 6e-05]]}
+],
+"jrc_clinical_dx_accuracy.R": [
+  {"args": ["repos/clinical/oq/data/dx_accuracy_n200_seed42.csv", "--ci", "exact", "--conf", "0.95", "--prevalence", "0.05"], "checks": [["Sensitivity +:", [0.8315789474, 0.7409518055, 0.9005562516], 6e-05], ["Specificity +:", [0.9428571429, 0.879766365, 0.9787433595], 6e-05], ["PPV \\(adj\\) +:", [0.4337254902], 6e-05]]},
+  {"args": ["repos/clinical/oq/data/dx_accuracy_n200_seed42.csv", "--ci", "wilson", "--conf", "0.9", "--prevalence", "0.05"], "checks": [["Sensitivity +:", [0.8315789474, 0.7594484949, 0.8853460354], 6e-05], ["Specificity +:", [0.9428571429, 0.8932989637, 0.9701663419], 6e-05], ["PPV \\(adj\\) +:", [0.4337254902], 6e-05]]},
+  {"args": ["repos/clinical/oq/data/dx_accuracy_n200_seed42.csv", "--conf", "0.95"], "checks": [["LR\\+ +:", [14.5526315789, 6.6563084811, 31.8162967467], 6e-05], ["LR- +:", [0.1786283892, 0.1139780473, 0.2799495355], 6e-05]]},
+  {"args": ["repos/clinical/oq/data/dx_accuracy_n200_seed42.csv", "--conf", "0.9"], "checks": [["LR\\+ +:", [14.5526315789, 7.5483063055, 28.0565039762], 6e-05], ["LR- +:", [0.1786283892, 0.1225160078, 0.260440264], 6e-05]]}
+],
+"jrc_clinical_dx_compare.R": [
+  {"args": ["oq/shared/known_answers/roc_two_tests.csv", "--conf", "0.9"], "checks": [["\nDifference +:", [0.0396581197, -0.0590133472, 0.1383295865], 6e-05]]}
+],
+"jrc_clinical_dx_roc.R": [
+  {"args": ["oq/shared/known_answers/roc.csv"], "checks": [["AUC +:", [0.8092307692], 6e-05], ["SE \\(DeLong\\) +:", [0.0417956524], 6e-05], ["% CI +:", [0.7273127959, 0.8911487426], 6e-05]]},
+  {"args": ["oq/shared/known_answers/roc.csv", "--ci-method", "logit", "--conf", "0.9"], "checks": [["% CI +:", [0.730998423, 0.8687948889], 6e-05]]}
+],
+"jrc_clinical_dx_ss.R": [
+  {"args": ["--method", "precision", "--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--halfwidth", "0.05"], "checks": [["n reference \\+ +:", [139.0], 0], ["n reference - +:", [73.0], 0]]},
+  {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--alpha", "0.025"], "checks": [["n reference \\+ +:", [108.0], 0], ["n reference - +:", [239.0], 0]]},
+  {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--exact"], "checks": [["n reference \\+ +:", [94.0], 0], ["n reference - +:", [203.0], 0]]},
+  {"args": ["--sens-expected", "0.9", "--spec-expected", "0.95", "--prevalence", "0.1", "--method", "hypothesis", "--sens-goal", "0.8", "--spec-goal", "0.9", "--exact"], "checks": [["arm sizes\\): sens", [0.8562185754], 0.0006]]}
+],
+"jrc_clinical_km.R": [
+  {"args": ["repos/clinical/oq/data/km_aml_miller1981.csv", "--group", "group", "--time-point", "20", "--conf", "0.9"], "checks": [["Chi-square =", [3.396388699], 6e-05], ["\\nMaintained +S\\(20\\) =", [0.7159090909, 0.5193939654, 0.9867766293], 6e-05], ["\\nNonmaintained +S\\(20\\) =", [0.5833333333, 0.3905107839, 0.8713658925], 6e-05]]}
+],
+"jrc_clinical_logistic.R": [
+  {"args": ["repos/clinical/oq/data/logistic_birthwt.csv", "--predictors", "age,lwt,smoke", "--conf", "0.95"], "checks": [["\nage ", [0.9617559192, 0.9020037643, 1.0254662838], 6e-05], ["\nlwt ", [0.9879348326, 0.9761269252, 0.9998855765], 6e-05], ["\nsmokesmoker ", [1.9557304214, 1.0325743202, 3.7042190632], 6e-05]]},
+  {"args": ["repos/clinical/oq/data/logistic_birthwt.csv", "--predictors", "age,lwt,smoke", "--conf", "0.9"], "checks": [["\nage ", [0.9617559192, 0.911353658, 1.014945669], 6e-05], ["\nlwt ", [0.9879348326, 0.9780157591, 0.9979545057], 6e-05], ["\nsmokesmoker ", [1.9557304214, 1.144242091, 3.3427204882], 6e-05]]},
+  {"args": ["repos/clinical/oq/data/logistic_birthwt.csv", "--predictors", "age,lwt,smoke"], "checks": [["AUC[^:]*:", [0.6531290743], 6e-05], ["AIC +:", [230.8793529755], 0.006], ["vs null\\) : chisq =", [11.7926432177], 6e-05]]}
+],
+"jrc_clinical_ss_means.R": [
+  {"args": ["--framework", "superiority", "--power", "0.8", "--alpha", "0.05", "--sides", "2", "--sd", "10", "--delta", "5"], "checks": [["n treatment +:", [63.0], 0], ["n control +:", [63.0], 0]]},
+  {"args": ["--framework", "superiority", "--power", "0.9", "--alpha", "0.05", "--sides", "2", "--sd", "10", "--delta", "5", "--ratio", "2"], "checks": [["n treatment +:", [127.0], 0], ["n control +:", [64.0], 0]]},
+  {"args": ["--framework", "non_inferiority", "--power", "0.9", "--alpha", "0.025", "--sides", "1", "--sd", "8", "--margin", "4"], "checks": [["n treatment +:", [85.0], 0], ["n control +:", [85.0], 0]]},
+  {"args": ["--framework", "equivalence", "--power", "0.9", "--alpha", "0.05", "--sides", "1", "--sd", "8", "--margin", "5"], "checks": [["n treatment +:", [56.0], 0], ["n control +:", [56.0], 0]]}
+],
+"jrc_clinical_ss_props.R": [
+  {"args": ["--framework", "superiority", "--power", "0.8", "--alpha", "0.05", "--sides", "2", "--p-control", "0.7", "--p-treat", "0.85"], "checks": [["n treatment +:", [118.0], 0], ["n control +:", [118.0], 0]]},
+  {"args": ["--framework", "non_inferiority", "--power", "0.8", "--alpha", "0.025", "--sides", "1", "--p-control", "0.85", "--margin", "0.1"], "checks": [["n treatment +:", [201.0], 0], ["n control +:", [201.0], 0]]},
+  {"args": ["--framework", "equivalence", "--power", "0.8", "--alpha", "0.05", "--sides", "1", "--p-control", "0.75", "--p-treat", "0.8", "--margin", "0.2"], "checks": [["n treatment +:", [133.0], 0], ["n control +:", [133.0], 0]]}
+],
+"jrc_clinical_ss_survival.R": [
+  {"args": ["--framework", "superiority", "--power", "0.8", "--alpha", "0.05", "--sides", "2", "--hr", "0.7", "--event-prob", "0.6"], "checks": [["Events required:", [247.0], 0]]},
+  {"args": ["--framework", "non_inferiority", "--power", "0.8", "--alpha", "0.025", "--sides", "1", "--hr", "1", "--margin", "1.3", "--event-prob", "0.5"], "checks": [["Events required:", [457.0], 0]]}
+],
+"jrc_corr_passing_bablok.R": [
+  {"args": ["oq/shared/known_answers/xy.csv", "--conf", "0.95"], "checks": [["Slope[^:]*:", [1.0776318144, 0.9703849258, 1.1653498871], 0.00011], ["Intercept[^:]*:", [-0.0714032869, -0.970100649, 0.9640873662], 0.00011]]},
+  {"args": ["oq/shared/known_answers/xy.csv", "--conf", "0.9"], "checks": [["Slope[^:]*:", [1.0776318144, 0.9831093222, 1.1440023753], 0.00011], ["Intercept[^:]*:", [-0.0714032869, -0.7429318587, 0.8420501869], 0.00011]]}
+],
+"jrc_corr_pearson.R": [
+  {"args": ["oq/shared/known_answers/xy.csv", "--conf", "0.95"], "checks": [["Pearson r:", [0.9640685906], 6e-05], ["% CI:", [0.9326490175, 0.9809750613], 6e-05]]},
+  {"args": ["oq/shared/known_answers/xy.csv", "--conf", "0.9"], "checks": [["Pearson r:", [0.9640685906], 6e-05], ["% CI:", [0.9390758453, 0.9789200903], 6e-05]]},
+  {"args": ["oq/shared/known_answers/xy.csv"], "checks": [["t-statistic:", [22.3709424599], 6e-05], ["p-value:", [0.0], 1.7711276528912563e-27]]}
+],
+"jrc_corr_regression.R": [
+  {"args": ["oq/shared/known_answers/xy.csv", "--conf", "0.95"], "checks": [["Slope +\\(b1\\):", [1.026728601, 0.9338177461, 1.1196394558], 6e-05], ["Intercept \\(b0\\):", [0.4186170854, -0.535953729, 1.3731878998], 6e-05], ["R-squared:", [0.9294282475], 6e-05]]},
+  {"args": ["oq/shared/known_answers/xy.csv", "--conf", "0.9"], "checks": [["Slope +\\(b1\\):", [1.026728601, 0.9493506511, 1.1041065508], 6e-05], ["Intercept \\(b0\\):", [0.4186170854, -0.3763678789, 1.2136020497], 6e-05], ["R-squared:", [0.9294282475], 6e-05]]},
+  {"args": ["oq/shared/known_answers/xy.csv"], "checks": [["F-statistic:", [500.4590665428], 6e-05], ["F-statistic:[^:]*p-value:", [0.0], 1.7711276528912563e-27], ["Residual SE:", [0.3197598498], 6e-05]]}
+],
+"jrc_corr_spearman.R": [
+  {"args": ["oq/shared/known_answers/xy.csv"], "checks": [["rho:", [0.9416510319], 6e-05]]},
+  {"args": ["oq/shared/known_answers/xy.csv"], "checks": [["p-value:", [0.0], 1.458167031309631e-23]]}
+],
+"jrc_curve_properties.py": [
+  {"args": ["oq/shared/known_answers/parabola.cfg"], "checks": [["AUC[^:]*:", [333.35], 0.006], ["slope overall +:", [10.0], 0.001], ["slope secant[^:]*:", [8.0], 0.001], ["slope at x=5.0 +:", [10.0], 0.001]]}
+],
+"jrc_descriptive.R": [
+  {"args": ["oq/shared/known_answers/lognormal.csv", "value"], "checks": [["mean:", [3.3157725], 0.00011], ["median:", [2.93505], 0.00011], ["SD:", [1.8245833264], 0.00011], ["skewness:", [0.5960365302], 0.00011], ["kurtosis:", [-0.708280927], 0.00011], ["5th:", [0.975815], 0.00011], ["95th:", [6.267725], 0.00011], ["lower:", [2.7322424429], 0.00011]]}
+],
+"jrc_doe_analyse.R": [
+  {"args": ["oq/data/doe_results_full2_3f_cp.csv", "OUT"], "checks": [["<td[^>]*>Temperature</td>", [201.00125, 1.0, 201.00125], 6e-05], ["<td[^>]*>Pressure</td>", [76.26125, 1.0, 76.26125], 6e-05], ["<td[^>]*>DwellTime</td>", [7.03125, 1.0, 7.03125], 6e-05], ["<td[^>]*>Temperature:Pressure</td>", [32.40125, 1.0, 32.40125], 6e-05], ["<td[^>]*>Temperature:DwellTime</td>", [0.36125, 1.0, 0.36125], 6e-05], ["<td[^>]*>Pressure:DwellTime</td>", [0.00125, 1.0, 0.00125], 6e-05], ["Curvature: +(?:not )?significant \\(p =", [0.0450739407], 6e-05]]}
+],
+"jrc_msa_attribute.R": [
+  {"args": ["oq/shared/known_answers/attribute.csv"], "checks": [["Kappa \\(all trials\\):", [0.6348342405], 6e-05], ["\\n +A +[\\d.]+%", [0.7368421053], 6e-05], ["\\n +B +[\\d.]+%", [0.8672566372], 6e-05], ["\\n +C +[\\d.]+%", [0.1818181818], 6e-05]]},
+  {"args": ["oq/shared/known_answers/attribute.csv"], "checks": [["\\n +A ", [86.6666666667], 0.06], ["\\n +B ", [93.3333333333], 0.06], ["\\n +C ", [60.0], 0.06], ["agree \\(all trials\\):", [53.3333333333], 0.06]]}
+],
+"jrc_msa_gauge_rr.R": [
+  {"args": ["oq/shared/known_answers/gauge_rr.csv"], "checks": [["Repeatability \\(EV\\)", [0.0257046502], 2e-06], ["Reproducibility \\(AV\\)", [0.344087167], 2e-06], ["\n +Gauge R&R +(?=\\d)", [0.3697918173], 2e-06], ["\n +Part-to-Part", [0.8188294591], 2e-06], ["\\(ndc\\):", [2.0], 0]]},
+  {"args": ["oq/shared/known_answers/gauge_rr.csv", "--tolerance", "8"], "checks": [["\\n +Repeatability \\(EV\\) +0.16033", [14.7056457318], 0.006], ["\\n +Reproducibility \\(AV\\) +0.58659", [53.80374279], 0.006], ["\\n +Gauge R&R +0.60811", [55.7772243357], 0.006], ["\\n +Part-to-Part +0.90489", [82.9994050906], 0.006], ["tolerance\\):", [45.6078827845], 0.006], ["Part:Operator +18 +[\\d.]+", [15.1481542787], 0.0006]]}
+],
+"jrc_msa_grr_design.R": [
+  {"args": ["10", "process", "0.5"], "checks": [["sigma_gauge \\(target\\):", [0.05], 6e-06], ["sigma_parts:", [0.4974937186], 6e-06], ["ndc \\(distinct categories\\):", [14.0], 0]]},
+  {"args": ["25", "tolerance", "6"], "checks": [["sigma_gauge \\(target\\):", [0.25], 6e-06], ["sigma_parts:", [0.9682458366], 6e-06], ["ndc \\(distinct categories\\):", [5.0], 0]]}
+],
+"jrc_msa_linearity_bias.R": [
+  {"args": ["oq/shared/known_answers/linearity.csv"], "checks": [["Slope \\(linearity\\):", [0.003993125], 2e-05], ["Intercept:", [0.02455875], 2e-05], ["Average bias:", [0.0485175, 0.0385327427, 0.0585022573], 1.1e-05]]},
+  {"args": ["oq/shared/known_answers/linearity.csv", "--tolerance", "2"], "checks": [["\\n +1 +2.0000 +[\\d.]+", [0.0315, 0.0202864513, 0.0427135487, 0.0002925537], 6e-05], ["\\n +2 +4.0000 +[\\d.]+", [0.051875, 0.0153160991, 0.0884339009, 0.0121627898], 6e-05], ["\\n +3 +6.0000 +[\\d.]+", [0.041725, 0.0162506807, 0.0671993193, 0.0061073679], 6e-05], ["\\n +4 +8.0000 +[\\d.]+", [0.0402375, 0.0205217363, 0.0599532637, 0.0019084206], 6e-05], ["\\n +5 +10.0000 +[\\d.]+", [0.07725, 0.0598075614, 0.0946924386, 1.57671e-05], 6e-05], ["Slope \\(linearity\\):[^=]*p =", [0.0200647451], 6e-05], ["%Bias:", [2.425875], 0.006], ["%Linearity:", [0.3993125], 0.006]]}
+],
+"jrc_msa_nested_grr.R": [
+  {"args": ["oq/shared/known_answers/nested_grr.csv"], "checks": [["Repeatability \\(EV\\)", [0.03110541], 2e-06], ["Reproducibility \\(AV\\)", [1.1546500871], 2e-06], ["Part-to-Part \\(nested\\)", [0.8527558542], 2e-06]]},
+  {"args": ["oq/shared/known_answers/nested_grr.csv"], "checks": [["%GRR \\(%Study Var\\):", [76.2677626393], 0.006], ["\\n +Operator +2 +[\\d.]+", [8.9786159534, 0.002729317], 0.0006]]}
+],
+"jrc_msa_type1.R": [
+  {"args": ["oq/shared/known_answers/type1.csv", "--reference", "10", "--tolerance", "1"], "checks": [["Cg:", [1.8386003031], 0.0006], ["Cgk:", [1.6875409022], 0.0006], ["\n +t =", [2.2658910135], 0.0006], ["%Var[^:]*:", [10.8778400429], 0.006]]},
+  {"args": ["oq/shared/known_answers/type1.csv", "--reference", "10", "--tolerance", "1"], "checks": [[",  p =", [0.0327590384], 6e-05], ["95% CI on mean:", [10.0007324139, 10.0156995861], 6e-06], ["%Bias:", [0.8216], 0.006]]}
+],
+"jrc_normality.R": [
+  {"args": ["oq/shared/known_answers/x.csv", "value"], "checks": [["W statistic:", [0.9444671077], 6e-05], ["A statistic:", [0.6921604845], 6e-05]]},
+  {"args": ["oq/shared/known_answers/lognormal.csv", "value"], "checks": [["W statistic:", [0.9366680781], 6e-05], ["A statistic:", [0.8391681476], 6e-05]]}
+],
+"jrc_outliers.R": [
+  {"args": ["oq/shared/known_answers/outliers.csv", "value"], "checks": [["\\n +1 +\\d+ +[\\d.]+", [0.0080273326], 6e-05], ["\\n +2 +\\d+ +[\\d.]+", [0.0031940158], 6e-05], ["\\n +3 +\\d+ +[\\d.]+", [0.2117538302], 6e-05]]},
+  {"args": ["oq/shared/known_answers/outliers.csv", "value"], "checks": [["mild outlier fence:", [6.6999875, 13.6284875], 0.00011], ["extreme outlier fence:", [4.1018, 16.226675], 0.00011]]}
+],
+"jrc_rdt_plan.R": [
+  {"args": ["--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2", "--accel_factor", "1"], "checks": [["k = 0 +n =", [45.0], 0], ["k = 1 +n =", [76.0], 0], ["k = 2 +n =", [104.0], 0]]},
+  {"args": ["--reliability", "0.9", "--confidence", "0.95", "--target_life", "1000", "--beta", "1.5", "--accel_factor", "2"], "checks": [["k = 0 +n =", [11.0], 0], ["k = 1 +n =", [16.0], 0], ["k = 2 +n =", [22.0], 0]]},
+  {"args": ["--reliability", "0.99", "--confidence", "0.9", "--target_life", "1000", "--beta", "3", "--accel_factor", "1.5"], "checks": [["k = 0 +n =", [68.0], 0], ["k = 1 +n =", [115.0], 0], ["k = 2 +n =", [157.0], 0]]},
+  {"args": ["--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [[">=", [44890567.48035485], 4489.056748035486]]}
+],
+"jrc_rdt_verify.R": [
+  {"args": ["oq/shared/known_answers/rdt_no_failure.csv", "--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [["Demonstrated R lower bound: R_lower =", [0.9501185073], 6e-05], ["Demonstrated R at 1000:", [0.9501185073], 6e-05], "Overall Verdict: PASS"]},
+  {"args": ["oq/shared/known_answers/rdt_one_failure.csv", "--reliability", "0.95", "--confidence", "0.9", "--target_life", "1000", "--beta", "2"], "checks": [["Demonstrated R lower bound: R_lower =", [0.8531328039], 6e-05], ["Demonstrated R at 1000:", [0.9214219917], 6e-05], "Overall Verdict: FAIL"]}
+],
+"jrc_shelf_life_arrhenius.R": [
+  {"args": ["60", "25", "20", "10"], "checks": [["\\(AF\\):", [34.6989308242], 0.0006]]}
+],
+"jrc_shelf_life_extrapolate.R": [
+  {"args": ["repos/shelf_life/oq/data/shelf_life_extrapolate_model.csv", "30"], "checks": [["Fitted value:", [76.43007], 1.1e-05], ["bounds:", [75.6943175918, 77.1658224082], 1.1e-05]]},
+  {"args": ["oq/shared/known_answers/shelf_model_log.csv", "30"], "checks": [["Fitted value:", [85.970137708], 1.1e-05], ["bounds:", [85.2075781172, 86.7395217755], 1.1e-05]]}
+],
+"jrc_shelf_life_linear.R": [
+  {"args": ["oq/shared/known_answers/shelf_one_batch.csv", "80", "0.95"], "checks": [["crosses spec limit at:", [38.9316208572], 0.0006]]},
+  {"args": ["oq/shared/known_answers/shelf_one_batch.csv", "80", "0.95", "--transform", "log"], "checks": [["crosses spec limit at:", [41.0490378645], 0.0006]]},
+  {"args": ["oq/shared/known_answers/shelf_rising.csv", "120", "0.9", "--direction", "high"], "checks": [["crosses spec limit at:", [39.4594599382], 0.0006]]},
+  {"args": ["oq/shared/known_answers/shelf_three_batches.csv", "80", "0.95"], "checks": [["crosses spec limit at:", [38.4720925269], 0.0006]]}
+],
+"jrc_shelf_life_poolability.R": [
+  {"args": ["oq/shared/known_answers/shelf_three_batches.csv"], "checks": [["interaction:", [1.1771000213, 0.3350811123], 0.0006], ["main effect:", [7.6152123323, 0.0043506545], 0.0006], "PARTIAL POOL"]}
+],
+"jrc_shelf_life_q10.R": [
+  {"args": ["2", "55", "22", "8"], "checks": [["\\(AF\\):", [9.8491553068], 0.0006]]}
+],
+"jrc_spc_c.R": [
+  {"args": ["oq/shared/known_answers/c_chart.csv"], "checks": [["c-bar:", [5.5], 1e-06], ["UCL:", [12.5356236397], 1e-06], ["LCL:", [0.0], 1e-06], ["OOC points:", [7.0], 0]]}
+],
+"jrc_spc_imr.R": [
+  {"args": ["oq/shared/known_answers/imr0.csv"], "checks": [["\n +UCL:", [3.7508265139], 1.1e-06], ["\n +LCL:", [-3.3408265139], 1.1e-06], ["UCL_MR:", [4.3556649231], 1.1e-06], "RULES "]},
+  {"args": ["oq/shared/known_answers/imr1.csv"], "checks": [["\n +UCL:", [3.811562084], 1.1e-06], ["\n +LCL:", [-2.271362084], 1.1e-06], ["UCL_MR:", [3.7361076923], 1.1e-06], "RULES 1,2,5,6"]},
+  {"args": ["oq/shared/known_answers/imr2.csv"], "checks": [["\n +UCL:", [8.4186924304], 1.1e-06], ["\n +LCL:", [6.1269575696], 1.1e-06], ["UCL_MR:", [1.4075743846], 1.1e-06], "RULES 1,2,3,5,6"]},
+  {"args": ["oq/shared/known_answers/imr3.csv"], "checks": [["\n +UCL:", [5.2388681942], 1.1e-06], ["\n +LCL:", [-5.2612681942], 1.1e-06], ["UCL_MR:", [6.4491417692], 1.1e-06], "RULES 4,7"]},
+  {"args": ["oq/shared/known_answers/imr4.csv"], "checks": [["\n +UCL:", [3.6180090835], 1.1e-06], ["\n +LCL:", [-3.4319090835], 1.1e-06], ["UCL_MR:", [4.3300315385], 1.1e-06], "RULES 1,7"]},
+  {"args": ["oq/shared/known_answers/imr5.csv"], "checks": [["\n +UCL:", [2.3245237998], 1.1e-06], ["\n +LCL:", [-2.3122737998], 1.1e-06], ["UCL_MR:", [2.8479025385], 1.1e-06], "RULES 5,6,8"]}
+],
+"jrc_spc_p.R": [
+  {"args": ["oq/shared/known_answers/p_chart.csv"], "checks": [["p-bar:", [0.0612716763], 1e-06], ["OOC subgroups:", [6.0], 0]]}
+],
+"jrc_spc_xbar_r.R": [
+  {"args": ["oq/shared/known_answers/subgroups.csv"], "checks": [["\n +UCL:", [51.2050004333], 1.1e-06], ["UCL_R:", [4.9372548], 1.1e-06]]}
+],
+"jrc_spc_xbar_s.R": [
+  {"args": ["oq/shared/known_answers/subgroups.csv"], "checks": [["\n +UCL:", [51.2379144605], 0.0006], ["S Chart -[^U]*UCL:", [1.871322125], 6e-06]]}
+],
+"jrc_ss_attr.R": [
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n10.csv", "value", "14", "-"], "checks": [["required sample size for verification:", [10.0], 0]]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n15.csv", "value", "14.0", "26.0"], "checks": [["required sample size for verification:", [15.0], 0]]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4"], "checks": [["required sample size for verification:", [23.0], 0]]}
+],
+"jrc_ss_attr_check.R": [
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n10.csv", "value", "14", "-", "10"], "checks": [["k-factor from pilot sample:", [3.0], 6e-05], ["k-factor required for N = \\d+ :", [2.9109634131], 0.0006], "PASS:"]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n10.csv", "value", "14", "-", "9"], "checks": [["k-factor from pilot sample:", [3.0], 6e-05], ["k-factor required for N = \\d+ :", [3.0312375135], 0.0006], "FAIL:"]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n15.csv", "value", "14.0", "26.0", "15"], "checks": [["k-factor from pilot sample:", [3.0], 6e-05], ["k-factor required for N = \\d+ :", [2.9649405823], 0.0006], "PASS:"]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n15.csv", "value", "14.0", "26.0", "14"], "checks": [["k-factor from pilot sample:", [3.0], 6e-05], ["k-factor required for N = \\d+ :", [3.0241456903], 0.0006], "FAIL:"]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4", "23"], "checks": [["k-factor from pilot sample:", [2.7], 6e-05], ["k-factor required for N = \\d+ :", [2.6805188499], 0.0006], "PASS:"]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4", "22"], "checks": [["k-factor from pilot sample:", [2.7], 6e-05], ["k-factor required for N = \\d+ :", [2.7047447949], 0.0006], "FAIL:"]}
+],
+"jrc_ss_attr_ci.R": [
+  {"args": ["0.95", "oq/shared/known_answers/normal_n10.csv", "value", "14", "-"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.9556481865], 0.0006]]},
+  {"args": ["0.95", "oq/shared/known_answers/normal_n15.csv", "value", "14.0", "26.0"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.9526737555], 0.0006]]},
+  {"args": ["0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4"], "checks": [["proportion achieved at [0-9.]+ confidence:", [0.961699681], 0.0006]]}
+],
+"jrc_ss_discrete.R": [
+  {"args": ["0.95", "0.95"], "checks": [["f = +0 +n =", [59.0], 0], ["f = +1 +n =", [93.0], 0], ["f = +2 +n =", [124.0], 0], ["f = +5 +n =", [208.0], 0], ["f = +10 +n =", [336.0], 0]]},
+  {"args": ["0.99", "0.95"], "checks": [["f = +0 +n =", [299.0], 0], ["f = +1 +n =", [473.0], 0], ["f = +2 +n =", [628.0], 0], ["f = +5 +n =", [1049.0], 0], ["f = +10 +n =", [1693.0], 0]]},
+  {"args": ["0.9", "0.9"], "checks": [["f = +0 +n =", [22.0], 0], ["f = +1 +n =", [38.0], 0], ["f = +2 +n =", [52.0], 0], ["f = +5 +n =", [91.0], 0], ["f = +10 +n =", [152.0], 0]]},
+  {"args": ["0.995", "0.99"], "checks": [["f = +0 +n =", [919.0], 0], ["f = +1 +n =", [1325.0], 0], ["f = +2 +n =", [1678.0], 0], ["f = +5 +n =", [2618.0], 0], ["f = +10 +n =", [4024.0], 0]]},
+  {"args": ["0.8", "0.95"], "checks": [["f = +0 +n =", [14.0], 0], ["f = +1 +n =", [22.0], 0], ["f = +2 +n =", [30.0], 0], ["f = +5 +n =", [50.0], 0], ["f = +10 +n =", [82.0], 0]]}
+],
+"jrc_ss_discrete_ci.R": [
+  {"args": ["0.95", "30", "1"], "checks": [["proportion achieved:", [0.8514039313], 6e-05]]},
+  {"args": ["0.95", "59", "0"], "checks": [["proportion achieved:", [0.9504923901], 6e-05]]},
+  {"args": ["0.9", "125", "3"], "checks": [["proportion achieved:", [0.9473368103], 6e-05]]},
+  {"args": ["0.99", "20", "5"], "checks": [["proportion achieved:", [0.467893591], 6e-05]]}
+],
+"jrc_ss_equivalence.R": [
+  {"args": ["0.5", "1", "1"], "checks": [["p = 0.90", [28.0, 36.0, 55.0], 0], ["p = 0.95", [36.0, 45.0, 66.0], 0], ["p = 0.99", [53.0, 65.0, 90.0], 0], ["at 95/95 requires N >=", [45.0], 0]]},
+  {"args": ["0.5", "1", "2"], "checks": [["p = 0.90", [36.0, 45.0, 66.0], 0], ["p = 0.95", [43.0, 54.0, 77.0], 0], ["p = 0.99", [61.0, 73.0, 99.0], 0], ["at 95/95 requires N >=", [54.0], 0]]},
+  {"args": ["1", "1", "1"], "checks": [["p = 0.90", [8.0, 11.0, 16.0], 0], ["p = 0.95", [10.0, 13.0, 19.0], 0], ["p = 0.99", [14.0, 18.0, 25.0], 0], ["at 95/95 requires N >=", [13.0], 0]]},
+  {"args": ["1", "1", "2"], "checks": [["p = 0.90", [10.0, 13.0, 19.0], 0], ["p = 0.95", [12.0, 15.0, 22.0], 0], ["p = 0.99", [16.0, 20.0, 27.0], 0], ["at 95/95 requires N >=", [16.0], 0]]},
+  {"args": ["2", "1", "1"], "checks": [["p = 0.90", [3.0, 4.0, 7.0], 0], ["p = 0.95", [4.0, 5.0, 7.0], 0], ["p = 0.99", [5.0, 6.0, 9.0], 0], ["at 95/95 requires N >=", [5.0], 0]]},
+  {"args": ["2", "1", "2"], "checks": [["p = 0.90", [4.0, 5.0, 7.0], 0], ["p = 0.95", [4.0, 6.0, 8.0], 0], ["p = 0.99", [5.0, 7.0, 10.0], 0], ["at 95/95 requires N >=", [6.0], 0]]}
+],
+"jrc_ss_fatigue.R": [
+  {"args": ["0.9", "0.95", "2", "1"], "checks": [["f = 0 +n =", [29.0], 0], ["f = 1 +n =", [46.0], 0], ["f = 2 +n =", [61.0], 0], ["f = 3 +n =", [76.0], 0]]},
+  {"args": ["0.9", "0.95", "2", "2"], "checks": [["f = 0 +n =", [8.0], 0], ["f = 1 +n =", [12.0], 0], ["f = 2 +n =", [16.0], 0], ["f = 3 +n =", [20.0], 0]]},
+  {"args": ["0.99", "0.9", "1.5", "1.5"], "checks": [["f = 0 +n =", [125.0], 0], ["f = 1 +n =", [212.0], 0], ["f = 2 +n =", [290.0], 0], ["f = 3 +n =", [364.0], 0]]}
+],
+"jrc_ss_paired.R": [
+  {"args": ["0.5", "1", "1"], "checks": [["p = 0.90", [28.0, 36.0, 55.0], 0], ["p = 0.95", [36.0, 45.0, 66.0], 0], ["p = 0.99", [53.0, 65.0, 90.0], 0], ["common choice\\): N >=", [45.0], 0]]},
+  {"args": ["0.5", "1", "2"], "checks": [["p = 0.90", [36.0, 44.0, 63.0], 0], ["p = 0.95", [45.0, 54.0, 75.0], 0], ["p = 0.99", [65.0, 76.0, 100.0], 0], ["common choice\\): N >=", [54.0], 0]]},
+  {"args": ["1", "1", "1"], "checks": [["p = 0.90", [8.0, 11.0, 16.0], 0], ["p = 0.95", [10.0, 13.0, 19.0], 0], ["p = 0.99", [14.0, 18.0, 25.0], 0], ["common choice\\): N >=", [13.0], 0]]},
+  {"args": ["1", "1", "2"], "checks": [["p = 0.90", [11.0, 13.0, 19.0], 0], ["p = 0.95", [13.0, 16.0, 22.0], 0], ["p = 0.99", [18.0, 21.0, 28.0], 0], ["common choice\\): N >=", [16.0], 0]]},
+  {"args": ["2", "1", "1"], "checks": [["p = 0.90", [3.0, 4.0, 7.0], 0], ["p = 0.95", [4.0, 5.0, 7.0], 0], ["p = 0.99", [5.0, 6.0, 9.0], 0], ["common choice\\): N >=", [5.0], 0]]},
+  {"args": ["2", "1", "2"], "checks": [["p = 0.90", [4.0, 5.0, 8.0], 0], ["p = 0.95", [5.0, 6.0, 8.0], 0], ["p = 0.99", [6.0, 7.0, 10.0], 0], ["common choice\\): N >=", [6.0], 0]]}
+],
+"jrc_ss_sigma.R": [
+  {"args": ["0.5", "1", "-"], "checks": [["p = 0.90", [28.0, 36.0, 55.0], 0], ["p = 0.95", [36.0, 45.0, 66.0], 0], ["p = 0.99", [53.0, 65.0, 90.0], 0]]},
+  {"args": ["0.5", "1", "2"], "checks": [["p = 0.90", [36.0, 44.0, 63.0], 0], ["p = 0.95", [45.0, 54.0, 75.0], 0], ["p = 0.99", [65.0, 76.0, 100.0], 0]]},
+  {"args": ["1", "1", "-"], "checks": [["p = 0.90", [8.0, 11.0, 16.0], 0], ["p = 0.95", [10.0, 13.0, 19.0], 0], ["p = 0.99", [14.0, 18.0, 25.0], 0]]},
+  {"args": ["1", "1", "2"], "checks": [["p = 0.90", [11.0, 13.0, 19.0], 0], ["p = 0.95", [13.0, 16.0, 22.0], 0], ["p = 0.99", [18.0, 21.0, 28.0], 0]]},
+  {"args": ["2", "1", "-"], "checks": [["p = 0.90", [3.0, 4.0, 7.0], 0], ["p = 0.95", [4.0, 5.0, 7.0], 0], ["p = 0.99", [5.0, 6.0, 9.0], 0]]},
+  {"args": ["2", "1", "2"], "checks": [["p = 0.90", [4.0, 5.0, 8.0], 0], ["p = 0.95", [5.0, 6.0, 8.0], 0], ["p = 0.99", [6.0, 7.0, 10.0], 0]]}
+],
+"jrc_verify_attr.R": [
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n10.csv", "value", "14", "-"], "checks": [["K-factor[^:]*:", [2.9109634131], 0.0006]]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n15.csv", "value", "14.0", "26.0"], "checks": [["K-factor[^:]*:", [2.9649405823], 0.0006]]},
+  {"args": ["0.95", "0.95", "oq/shared/known_answers/normal_n30.csv", "value", "14.6", "25.4"], "checks": [["K-factor[^:]*:", [2.5548928154], 0.0006]]},
+  {"args": ["0.95", "0.95", "oq/data/skewed_n30_lognormal_seed42.csv", "value", "0.01", "50"], "checks": ["boxcox (lambda=0.3)", ["2-sided lower tolerance limit:", [0.2177005821], 0.0002], ["2-sided upper tolerance limit:", [46.657374488], 0.02]]}
+],
+"jrc_verify_discrete.R": [
+  {"args": ["125", "2", "0.95", "0.95"], "checks": [["CI bound:", [4.9507837291], 0.006], "VERIFICATION PASSED"]},
+  {"args": ["93", "1", "0.95", "0.95"], "checks": [["CI bound:", [4.9993978388], 0.006], "VERIFICATION PASSED"]},
+  {"args": ["92", "1", "0.95", "0.95"], "checks": [["CI bound:", [5.0526360877], 0.006], "VERIFICATION FAILED"]},
+  {"args": ["59", "0", "0.95", "0.95"], "checks": [["CI bound:", [4.9507609888], 0.006], "VERIFICATION PASSED"]},
+  {"args": ["58", "0", "0.95", "0.95"], "checks": [["CI bound:", [5.033933833], 0.006], "VERIFICATION FAILED"]}
+],
+"jrc_weibull.R": [
+  {"args": ["oq/data/weibull_n20_seed42.csv", "cycles", "status"], "checks": [["\n +beta \\(β\\)", [2.3931779609, 1.5916612649, 3.5983163496], 0.0006], ["\n +eta \\(η\\)", [1198.3429472289, 967.127423674, 1484.836210846], 0.02], ["\n +B1 ", [175.3006141992, 75.2278508714, 408.4963877429], 0.02], ["\n +B10 ", [467.9535595794, 292.750421858, 748.0109935734], 0.02], ["\n +B50 ", [1028.1804427854, 814.5496092433, 1297.8399485189], 0.02]]},
+  {"args": ["oq/shared/known_answers/weibull_beta06.csv", "cycles", "status"], "checks": [["\n +beta \\(β\\)", [0.7531401606, 0.5183153425, 1.0943532922], 0.0006], ["\n +eta \\(η\\)", [1110.0301797268, 636.383186105, 1936.2029462875], 0.02], ["\n +B1 ", [2.4699143563, 0.2454047015, 24.8588429246], 0.02], ["\n +B10 ", [55.9334743647, 16.6755323669, 187.6134138133], 0.02], ["\n +B50 ", [682.3182007588, 384.9290484712, 1209.4647804205], 0.02]]}
+]
+}

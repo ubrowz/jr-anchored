@@ -1,0 +1,16 @@
+parameter,value
+script,jrc_shelf_life_linear
+version,1.4
+source_file,x.csv
+run_timestamp,2026-12-24T00:00:00
+intercept,4.61
+slope,-0.0052
+se_residual,0.0088
+n,21
+t_bar,10.5
+Sxx,1288
+last_time,24
+spec_limit,80
+confidence,0.95
+direction,low
+transform,log

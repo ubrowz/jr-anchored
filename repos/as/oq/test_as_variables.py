@@ -17,7 +17,7 @@ Maps to validation plan JR-VP-AS-001 as follows:
 
 Regression assertions (code review 2026-10):
 
-  TC-AS-VAR-012  --sides 2 → approximate two-sided OC stated in the output
+  TC-AS-VAR-012  --sides 2 → output states that both risks hold for every division of p
 """
 
 import glob
@@ -187,10 +187,11 @@ class TestVariables:
 
 class TestAsVariablesTwoSidedNote:
 
-    def test_tc_as_var_012_two_sided_approximation_stated(self):
-        """TC-AS-VAR-012: code review 2026-10, AS-01. The two-sided OC treats the sides
-        as independent with p split equally; the output must say it is approximate."""
+    def test_tc_as_var_012_two_sided_risks_stated(self):
+        """TC-AS-VAR-012: the two-sided plan states that both risks hold for every
+        division of p over the two limits, and no longer uses the approximate OC."""
         r = run("jrc_as_variables.R", "500", "0.01", "0.10", "--sides", "2")
         out = combined(r)
         assert r.returncode == 0, out
-        assert "approximate OC" in out and "Pa_one_side(p/2)^2" in out, out
+        assert "Both risks hold for every" in out and "approximate OC" not in out, out
+        assert "Pa lowest" in out and "Pa highest" in out, out

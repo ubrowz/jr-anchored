@@ -24,12 +24,9 @@
 #
 # Determines a minimum pilot sample size from the power of a one- or
 # two-sided test to DETECT A SHIFT of the process mean of 'precision' * sigma
-# (normal approximation):
-#
-#   n = ceiling( ((z_alpha + z_beta) / precision)^2 ) + 1
-#
-# where z_alpha is the normal quantile for the confidence level (one-sided or
-# two-sided) and z_beta is the normal quantile for the power/reliability.
+# with a t-test: the smallest n with the stated power (exact, noncentral t
+# distribution). Up to v1.1 a normal approximation was used, which was up to
+# 3 too low.
 #
 # Results are shown as a table over standard combinations of power (0.90, 0.95,
 # 0.99) and confidence (0.90, 0.95, 0.99).
@@ -52,7 +49,7 @@
 #   7th ed. Wiley. Section 3.3: Estimating process standard deviation.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -63,7 +60,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -150,7 +147,7 @@ jr_say("   -----------------------------------------------")
 
 for (power in powers) {
   vals <- sapply(confidences, function(conf) {
-    jr_min_n_normal(precision, power, conf, two_sided = two_sided)
+    jr_min_n_ttest(precision, power, conf, two_sided = two_sided)
   })
   jr_say(sprintf("   p = %.2f   %4d      %4d      %4d",
                   power, vals[1], vals[2], vals[3]))
@@ -163,7 +160,7 @@ jr_say(" ")
 # Interpretation note
 # ---------------------------------------------------------------------------
 
-n_fda <- jr_min_n_normal(precision, 0.95, 0.95, two_sided = two_sided)
+n_fda <- jr_min_n_ttest(precision, 0.95, 0.95, two_sided = two_sided)
 
 jr_say("   How to use this table:")
 jr_say(paste0(

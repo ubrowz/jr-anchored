@@ -17,13 +17,9 @@
 # difference of 'delta' between two conditions (e.g. before/after, device A
 # vs device B, method comparison) with given power and confidence.
 #
-# The paired t-test sample size formula is used:
-#
-#   n = ceiling( ((z_alpha + z_beta) / effect_size)^2 ) + 1
-#
-# where effect_size = delta / sd, z_alpha is the normal quantile for the
-# confidence level (1-sided or 2-sided), and z_beta is the normal quantile
-# for the power.
+# The result is the smallest n for which the paired t-test has the stated
+# power (exact, noncentral t distribution), with effect_size = delta / sd.
+# Up to v1.0 a normal approximation was used, which was up to 3 pairs too low.
 #
 # Results are shown as a table over standard combinations of power
 # (0.90, 0.95, 0.99) and confidence (0.90, 0.95, 0.99).
@@ -43,7 +39,7 @@
 #   Chapter 8: Hypothesis Testing — Means.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -54,7 +50,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -123,7 +119,7 @@ jr_say("   -----------------------------------------------")
 
 for (power in powers) {
   vals <- sapply(confidences, function(conf) {
-    jr_min_n_normal(effect_size, power, conf, two_sided = two_sided)
+    jr_min_n_ttest(effect_size, power, conf, two_sided = two_sided)
   })
   jr_say(sprintf("   p = %.2f   %4d      %4d      %4d",
                   power, vals[1], vals[2], vals[3]))
@@ -136,7 +132,7 @@ jr_say(" ")
 # Interpretation note
 # ---------------------------------------------------------------------------
 
-n_fda <- jr_min_n_normal(effect_size, 0.95, 0.95, two_sided = two_sided)
+n_fda <- jr_min_n_ttest(effect_size, 0.95, 0.95, two_sided = two_sided)
 
 jr_say(paste0(
   "   At power = 0.95 and confidence = 0.95 (a common choice): N >= ", n_fda, " pairs."

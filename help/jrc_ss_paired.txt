@@ -1,5 +1,5 @@
 Description: Determines the minimum number of paired observations needed to detect a
-             specified difference between two conditions using a paired t-test. Results
+             specified difference between two conditions (exact paired t-test power). Results
              are shown as a table over standard combinations of power and confidence.
 
 Usage: jrc_ss_paired "delta" "sd" "sides"

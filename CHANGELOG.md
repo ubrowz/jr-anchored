@@ -14,6 +14,22 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+Known answers, found by comparing 61 scripts with independent calculations in
+SciPy.
+
+- **`jrc_weibull`**: the 95% intervals of B1, B10 and B50 and the band in the
+  plot were wrong since v1.1.0. With beta above 1 they were too wide; with beta
+  below 1 too narrow (at beta 0.5 a 95% interval held the true value 78% of the
+  time). The B-life estimates, beta, eta and their intervals were correct.
+- **`jrc_as_variables --sides 2`**: the real risks were above the printed ones
+  (consumer's risk 0.13 where 0.10 was printed, for AQL 1% and RQL 10%). The plan
+  now keeps both risks however the defects are divided over the two limits.
+  **Sample sizes go up**: 20 becomes 31 in this example. One-sided plans do not
+  change. The OC table of a two-sided plan has two columns: lowest and highest Pa.
+- **`jrc_ss_paired`, `jrc_ss_equivalence`, `jrc_ss_sigma`**: sample sizes used a
+  normal approximation and were up to 3 too low. They are now exact for the
+  t-test, so **some sample sizes go up by 1 to 3**, and a few go down by 1.
+
 Damaged data files, found by running every script that reads a file on ten kinds
 of damaged copies.
 

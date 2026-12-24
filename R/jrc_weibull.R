@@ -41,7 +41,7 @@
 #   Data. Wiley.
 #
 # Author: Joep Rous
-# Version: 1.2
+# Version: 1.3
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -52,7 +52,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(survival)  # survreg() for censored MLE — included with base R
@@ -176,17 +176,20 @@ beta_hi <- exp(log_beta + z95 * se_lsigma)
 # On log scale: log(t_p) = mu + (1/beta) * log(-log(1-p))
 #                        = mu + sigma * log(-log(1-p))
 # SE(log(t_p)) via delta method:
-#   Var(log(t_p)) = Var(mu) + log(-log(1-p))^2 * Var(log(sigma))
-#                  + 2 * log(-log(1-p)) * Cov(mu, log(sigma))
+#   d log(t_p) / d log(sigma) = g = sigma * log(-log(1-p))
+#   Var(log(t_p)) = Var(mu) + g^2 * Var(log(sigma)) + 2 * g * Cov(mu, log(sigma))
+# Up to v1.2 the factor sigma was missing in g, so the intervals were too wide
+# for beta > 1 and too narrow for beta < 1.
 
 cov_mu_lsigma <- vcov_fit["(Intercept)", "Log(scale)"]
 
 b_life_ci <- function(p) {
   log_neg_log  <- log(-log(1 - p))
   log_t        <- mu + sigma * log_neg_log
+  g            <- sigma * log_neg_log
   var_log_t    <- vcov_fit["(Intercept)", "(Intercept)"] +
-                  log_neg_log^2 * vcov_fit["Log(scale)", "Log(scale)"] +
-                  2 * log_neg_log * cov_mu_lsigma
+                  g^2 * vcov_fit["Log(scale)", "Log(scale)"] +
+                  2 * g * cov_mu_lsigma
   se_log_t     <- sqrt(max(var_log_t, 0))
   c(
     estimate = exp(log_t),
@@ -293,10 +296,10 @@ y_fit    <- beta * x_seq - beta * log(eta)
 y_ci <- sapply(x_seq, function(lx) {
   p_val     <- 1 - exp(-exp(beta * lx - beta * log(eta)))
   p_val     <- max(min(p_val, 1 - 1e-9), 1e-9)
-  log_neg_log_p <- log(-log(1 - p_val))
+  g             <- sigma * log(-log(1 - p_val))
   var_log_t     <- vcov_fit["(Intercept)", "(Intercept)"] +
-                   log_neg_log_p^2 * vcov_fit["Log(scale)", "Log(scale)"] +
-                   2 * log_neg_log_p * cov_mu_lsigma
+                   g^2 * vcov_fit["Log(scale)", "Log(scale)"] +
+                   2 * g * cov_mu_lsigma
   se_lx <- sqrt(max(var_log_t, 0))
   c(lo = beta * (lx - z95 * se_lx) - beta * log(eta),
     hi = beta * (lx + z95 * se_lx) - beta * log(eta))

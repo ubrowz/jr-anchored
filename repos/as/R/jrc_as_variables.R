@@ -17,14 +17,14 @@
 #   --beta  <val>   Consumer's risk (default 0.10)
 #   --sides <val>   1 (one-sided, default) or 2 (two-sided)
 #
-# Note: two-sided plans use an APPROXIMATE OC: the fraction defective p is
-# split equally over both limits and the two sides are treated as independent,
-# Pa = Pa_one_side(p/2)^2. Both Q_L and Q_U share x-bar and s, so the sides are
-# not independent, and an off-centre process does not split p equally. The
-# ANSI/ASQ Z1.9 / ISO 3951 two-sided (Form 2 / M-method) procedure is not
-# implemented (code review 2026-10, AS-01).
+# Two-sided plans: Pa is exact for the k-method applied to both limits, and the
+# plan keeps both risks however the fraction defective is divided over the two
+# limits (all beyond one limit, or spread over both). Up to v1.1 the sides were
+# treated as independent with p split equally; the real consumer's risk was
+# then above the printed one (known answers check, 2026-12). The ANSI/ASQ Z1.9
+# / ISO 3951 two-sided (Form 2 / M-method) procedure is not implemented.
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -106,36 +106,54 @@ pa_var_1sided <- function(n, k, p) {
   pt(k * sqrt(n), df = n - 1, ncp = ncp, lower.tail = FALSE)
 }
 
-pa_var_2sided <- function(n, k, p_total) {
-  ncp <- qnorm(1 - p_total / 2) * sqrt(n)
-  pa1 <- pt(k * sqrt(n), df = n - 1, ncp = ncp, lower.tail = FALSE)
-  pa1^2
+# Two-sided k-method, exact: accept when LSL + k s <= x-bar <= USL - k s. In
+# units of sigma, with the mean at 0, LSL = -qnorm(1 - p_low) and
+# USL = qnorm(1 - p_high). Given s the probability is a normal interval; the
+# result is averaged over the distribution of s.
+pa_var_2sided <- function(n, k, p_low, p_high) {
+  zl <- qnorm(1 - p_low)
+  zu <- qnorm(1 - p_high)
+  jr_mean_over_s(function(s) {
+    pmax(0, pnorm(sqrt(n) * (zu - k * s)) - pnorm(sqrt(n) * (k * s - zl)))
+  }, n - 1, s_max = if (k > 0) (zl + zu) / (2 * k) else Inf)
+}
+
+# The same total fraction p can lie beyond one limit or be divided over both.
+# Lowest and highest Pa over the possible divisions (share beyond the LSL).
+SPLITS <- c(0, 0.0001, 0.001, 0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5)
+pa_range_2sided <- function(n, k, p) {
+  range(vapply(SPLITS, function(w) pa_var_2sided(n, k, p * w, p * (1 - w)), numeric(1)))
 }
 
 # ---------------------------------------------------------------------------
 # Search for variables plan
 # ---------------------------------------------------------------------------
 
+k_one_sided <- function(n, aql, alpha) {
+  qt(alpha, df = n - 1, ncp = qnorm(1 - aql) * sqrt(n), lower.tail = TRUE) / sqrt(n)
+}
+
 find_variables <- function(aql, rql, alpha, beta, sides) {
   for (n in 2L:500L) {
+    k <- k_one_sided(n, aql, alpha)
+    beta_act <- pa_var_1sided(n, k, rql)
+    if (is.na(beta_act) || beta_act > beta) next
     if (sides == 1L) {
-      ncp_aql <- qnorm(1 - aql) * sqrt(n)
-      k <- qt(alpha, df = n - 1, ncp = ncp_aql, lower.tail = TRUE) / sqrt(n)
-      beta_act <- pa_var_1sided(n, k, rql)
-    } else {
-      # Effective risks for two-sided
-      alpha_eff <- 1 - sqrt(1 - alpha)
-      ncp_aql   <- qnorm(1 - aql / 2) * sqrt(n)
-      k <- qt(alpha_eff, df = n - 1, ncp = ncp_aql, lower.tail = TRUE) / sqrt(n)
-      beta_act <- pa_var_2sided(n, k, rql)
+      return(list(n = n, k = k, alpha_act = 1 - pa_var_1sided(n, k, aql),
+                  beta_act = beta_act))
     }
-    if (!is.na(beta_act) && beta_act <= beta) {
-      if (sides == 1L) {
-        alpha_act <- 1 - pa_var_1sided(n, k, aql)
-      } else {
-        alpha_act <- 1 - pa_var_2sided(n, k, aql)
-      }
-      return(list(n = n, k = k, alpha_act = alpha_act, beta_act = beta_act))
+    # Two-sided: both risks must hold for every division of p over the limits.
+    # All of p beyond one limit is the one-sided case, so a two-sided plan
+    # never needs fewer units and k is never larger than the one-sided k.
+    pa_aql <- function(kk) pa_range_2sided(n, kk, aql)[1]
+    if (pa_aql(k) < 1 - alpha - 1e-6) {
+      lo <- k - 1
+      while (pa_aql(lo) < 1 - alpha) lo <- lo - 1
+      k <- uniroot(function(kk) pa_aql(kk) - (1 - alpha), c(lo, k), tol = 1e-7)$root
+    }
+    beta_act <- pa_range_2sided(n, k, rql)[2]
+    if (beta_act <= beta) {
+      return(list(n = n, k = k, alpha_act = 1 - pa_aql(k), beta_act = beta_act))
     }
   }
   NULL
@@ -164,10 +182,12 @@ p_grid <- c(0.001, 0.005, 0.010, 0.020, 0.050, 0.100, 0.150, 0.200)
 p_grid <- sort(unique(c(p_grid, aql, rql)))
 p_grid <- p_grid[p_grid < 1]
 
-oc_vals <- sapply(p_grid, function(p) {
-  if (sides == 1L) pa_var_1sided(vp$n, vp$k, p)
-  else pa_var_2sided(vp$n, vp$k, p)
-})
+# One row per p: lowest and highest Pa (identical for one-sided plans)
+oc_range <- function(p) {
+  if (sides == 1L) rep(pa_var_1sided(vp$n, vp$k, p), 2)
+  else pa_range_2sided(vp$n, vp$k, p)
+}
+oc_vals <- t(vapply(p_grid, oc_range, numeric(2)))
 
 # ---------------------------------------------------------------------------
 # Terminal output
@@ -181,9 +201,9 @@ cat(sprintf("  Lot size N: %d   AQL: %.3f   RQL: %.3f   Sides: %d\n",
 cat(sprintf("  Producer's risk \u03b1: %.2f   Consumer's risk \u03b2: %.2f\n", alpha, beta))
 cat("=================================================================\n\n")
 if (sides == 2L) {
-  cat("  \u26a0\ufe0f  Two-sided plan: approximate OC. The fraction defective is split\n")
-  cat("     equally over both limits and the sides are treated as independent\n")
-  cat("     (Pa = Pa_one_side(p/2)^2). Not the ISO 3951 / Z1.9 M-method.\n\n")
+  cat("  Two-sided plan: k applies to both limits. Both risks hold for every\n")
+  cat("  division of the fraction defective over the two limits.\n")
+  cat("  Not the ISO 3951 / Z1.9 M-method.\n\n")
 }
 
 cat("--- Variables Plan (k-method) --------------------------------------\n")
@@ -212,9 +232,18 @@ if (!is.na(n_attr)) {
 }
 
 cat("--- OC Curve -------------------------------------------------------\n")
-cat(sprintf("  %-10s %s\n", "p", "Pa"))
-for (j in seq_along(p_grid)) {
-  cat(sprintf("  %-10s %.4f\n", sprintf("%.3f", p_grid[j]), oc_vals[j]))
+if (sides == 1L) {
+  cat(sprintf("  %-10s %s\n", "p", "Pa"))
+  for (j in seq_along(p_grid)) {
+    cat(sprintf("  %-10s %.4f\n", sprintf("%.3f", p_grid[j]), oc_vals[j, 1]))
+  }
+} else {
+  cat(sprintf("  %-10s %-12s %s\n", "p", "Pa lowest", "Pa highest"))
+  for (j in seq_along(p_grid)) {
+    cat(sprintf("  %-10s %-12.4f %.4f\n", sprintf("%.3f", p_grid[j]),
+                oc_vals[j, 1], oc_vals[j, 2]))
+  }
+  cat("  (lowest and highest over all divisions of p over the two limits)\n")
 }
 cat("=================================================================\n\n")
 
@@ -229,15 +258,13 @@ GRID_COL <- "#EEEEEE"
 theme_jr <- jr_theme(10)
 
 p_dense <- seq(0.001, min(0.5, rql * 3), by = 0.001)
-pa_v    <- sapply(p_dense, function(p) {
-  if (sides == 1L) pa_var_1sided(vp$n, vp$k, p)
-  else pa_var_2sided(vp$n, vp$k, p)
-})
+pa_v    <- t(vapply(p_dense, oc_range, numeric(2)))
 
-plot_df <- data.frame(p = p_dense, pa = pa_v)
+plot_df <- data.frame(p = p_dense, pa = pa_v[, 1], pa_hi = pa_v[, 2])
 
 p_oc <- ggplot(plot_df, aes(x = p, y = pa)) +
   geom_line(color = COL_CL, linewidth = 1) +
+  geom_line(aes(y = pa_hi), color = COL_CL, linewidth = 1) +
   geom_vline(xintercept = aql, linetype = "dashed", color = "#555555", linewidth = 0.6) +
   geom_vline(xintercept = rql, linetype = "dashed", color = "#555555", linewidth = 0.6) +
   annotate("text", x = aql, y = 0.05, label = "AQL", angle = 90,
@@ -247,6 +274,7 @@ p_oc <- ggplot(plot_df, aes(x = p, y = pa)) +
   labs(
     title = sprintf("OC Curve — Variables Plan (n=%d, k=%.4f, sides=%d)",
                     vp$n, vp$k, sides),
+    subtitle = if (sides == 2L) "Lowest and highest Pa over all divisions of p over the two limits" else NULL,
     x = "Fraction Nonconforming (p)",
     y = "Probability of Acceptance (Pa)"
   ) +

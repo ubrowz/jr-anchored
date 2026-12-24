@@ -17,21 +17,12 @@
 # equivalence between two conditions using the TOST (Two One-Sided Tests)
 # procedure at a given power and confidence level.
 #
-# The TOST sample size formula is:
-#
-#   n = ceiling( ((z_alpha + z_beta) / effect_size)^2 ) + 1
-#
-# where effect_size = delta / sd, z_alpha is the one-sided normal quantile
-# for the significance level (= 1 - confidence), and z_beta is the normal
-# quantile for the power. Note that z_alpha is always one-sided in TOST
-# regardless of whether 1-sided or 2-sided equivalence is tested, because
-# each of the two component tests is inherently directional.
-#
-# For 2-sided equivalence (true difference assumed 0) BOTH one-sided tests
-# must reject, so the type II error is split over the two sides and
-# z_beta = qnorm(1 - (1 - power) / 2) is used (Chow, Shao & Wang 2008,
-# Sec. 3.2; consistent with jrc_clinical_ss_means). For 1-sided
-# (non-inferiority) z_beta = qnorm(power).
+# The result is the smallest n for which the TOST procedure has the stated
+# power (exact: sigma is estimated from the sample), with effect_size =
+# delta / sd and a true difference of 0. Each component test is one-sided at
+# level 1 - confidence. For 2-sided equivalence BOTH tests must reject; for
+# 1-sided (non-inferiority) this is the one-sided t-test.
+# Up to v1.0 a normal approximation was used, which was up to 3 pairs too low.
 #
 # Results are shown as a table over standard combinations of power
 # (0.90, 0.95, 0.99) and confidence (0.90, 0.95, 0.99).
@@ -55,7 +46,7 @@
 #   (2001), applicable by analogy to device equivalence testing.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -66,7 +57,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -104,17 +95,12 @@ effect_size <- delta / sd
 two_sided   <- sides == 2
 
 # ---------------------------------------------------------------------------
-# Sample size formula — TOST
+# Sample size — TOST
 # ---------------------------------------------------------------------------
 
-# z_alpha is always one-sided in TOST (each component test is 1-sided).
-# confidence = 1 - alpha, so alpha = 1 - confidence.
-# z_beta: 2-sided equivalence needs both one-sided tests to reject, so beta is
-# split over the two sides; non-inferiority uses the full beta.
 min_n_tost <- function(effect_size, power, confidence, two_sided) {
-  z_alpha <- qnorm(confidence)     # one-sided alpha = 1 - confidence
-  z_beta  <- if (two_sided) qnorm(1 - (1 - power) / 2) else qnorm(power)
-  ceiling(((z_alpha + z_beta) / effect_size)^2) + 1
+  jr_min_n_ttest(effect_size, power, confidence,
+                 type = if (two_sided) "equivalence" else "difference")
 }
 
 # ---------------------------------------------------------------------------
@@ -164,7 +150,7 @@ jr_say(" ")
 # ---------------------------------------------------------------------------
 
 n_equiv_9595 <- min_n_tost(effect_size, 0.95, 0.95, two_sided)
-n_diff_9595  <- jr_min_n_normal(effect_size, 0.95, 0.95, two_sided = two_sided)
+n_diff_9595  <- jr_min_n_ttest(effect_size, 0.95, 0.95, two_sided = two_sided)
 
 jr_say(paste0(
   "   At power = 0.95 and confidence = 0.95 (a common choice): N >= ",
@@ -175,9 +161,8 @@ jr_say(sprintf(
   "   For reference: a difference test (jrc_ss_paired) at 95/95 requires N >= %d pairs.",
   n_diff_9595
 ))
-jr_say("   For the same delta and SD, equivalence testing needs at least as many")
-jr_say("   pairs as difference testing (equal under the normal approximation when")
-jr_say("   the true difference is assumed to be zero).")
+jr_say("   The equivalence sample size assumes that the true difference is zero.")
+jr_say("   If a real difference is expected, more pairs are needed.")
 jr_say(" ")
 
 # ---------------------------------------------------------------------------

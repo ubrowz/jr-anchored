@@ -424,39 +424,36 @@ class TestSsSigma:
         assert "usage" in combined(r).lower()
 
     def test_tc_sigma_005_n_exact_precision15_1sided_power090_c095(self):
-        """TC-SIGMA-005: precision=1.5, 1-sided, power=0.90, C=0.95 → n=5
-        Independent: n = ceiling(((z_α + z_β) / precision)²) + 1
-          z_α = qnorm(0.95) = 1.6449,  z_β = qnorm(0.90) = 1.2816
-          n = ceiling(((1.6449 + 1.2816) / 1.5)²) + 1 = ceiling(3.806) + 1 = 4+1 = 5
+        """TC-SIGMA-005: precision=1.5, 1-sided, power=0.90, C=0.95 → n=6
+        Exact power of the t-test (noncentral t distribution), calculated in SciPy.
+        The normal approximation used up to v5.1.1 gave 5.
         """
         r = run("jrc_ss_sigma.R", "1.5", "9.0", "-")
         assert r.returncode == 0
         n = extract_table_n(r, 0.90, 2)   # col 2 = C=0.95
-        print(f"  n (power=0.90, C=0.95): expected 5, got {n}")
+        print(f"  n (power=0.90, C=0.95): expected 6, got {n}")
         assert n is not None, f"Could not extract n from table:\n{combined(r)}"
-        assert n == 5, f"Expected n=5 at power=0.90, C=0.95, got {n}"
+        assert n == 6, f"Expected n=6 at power=0.90, C=0.95, got {n}"
 
     def test_tc_sigma_006_n_exact_precision10_2sided_power095_c095(self):
-        """TC-SIGMA-006: precision=1.0, 2-sided, power=0.95, C=0.95 → n=14
-        Independent: z_α = qnorm(0.975) = 1.9600,  z_β = qnorm(0.95) = 1.6449
-          n = ceiling(((1.9600 + 1.6449) / 1.0)²) + 1 = ceiling(12.995) + 1 = 13+1 = 14
-        This is also the FDA-standard cell (power=0.95, C=0.95).
+        """TC-SIGMA-006: precision=1.0, 2-sided, power=0.95, C=0.95 → n=16
+        Exact power of the t-test (noncentral t distribution), calculated in SciPy.
+        The normal approximation used up to v5.1.1 gave 14.
         """
         r = run("jrc_ss_sigma.R", "1.0", "9.0", "11.0")
         assert r.returncode == 0
         n = extract_table_n(r, 0.95, 2)   # col 2 = C=0.95
-        print(f"  n (power=0.95, C=0.95): expected 14, got {n}")
+        print(f"  n (power=0.95, C=0.95): expected 16, got {n}")
         assert n is not None, f"Could not extract n from table:\n{combined(r)}"
-        assert n == 14, f"Expected n=14 at power=0.95, C=0.95, got {n}"
+        assert n == 16, f"Expected n=16 at power=0.95, C=0.95, got {n}"
         # Also verify the FDA-standard summary line
-        print(f"  'N >= 14' in output = {'N >= 14' in combined(r)}")
-        assert "N >= 14" in combined(r), \
-            f"Expected 'N >= 14' in FDA summary line:\n{combined(r)}"
+        print(f"  'N >= 16' in output = {'N >= 16' in combined(r)}")
+        assert "N >= 16" in combined(r), \
+            f"Expected 'N >= 16' in FDA summary line:\n{combined(r)}"
 
     def test_tc_sigma_007_n_exact_precision20_1sided_power090_c090(self):
         """TC-SIGMA-007: precision=2.0, 1-sided, power=0.90, C=0.90 → n=3
-        Independent: z_α = qnorm(0.90) = 1.2816,  z_β = qnorm(0.90) = 1.2816
-          n = ceiling(((1.2816 + 1.2816) / 2.0)²) + 1 = ceiling(1.642) + 1 = 2+1 = 3
+        Exact power of the t-test (noncentral t distribution), calculated in SciPy.
         """
         r = run("jrc_ss_sigma.R", "2.0", "9.0", "-")
         assert r.returncode == 0
@@ -501,9 +498,7 @@ class TestSsPaired:
 
     def test_tc_paired_006_n_exact_2sided_power090_c095(self):
         """TC-PAIRED-006: delta=0.5, sd=1.0, sides=2, power=0.90, C=0.95 → n=44
-        Independent: effect_size = 0.5/1.0 = 0.5; 2-sided z_α = qnorm(0.975) = 1.9600
-          z_β = qnorm(0.90) = 1.2816
-          n = ceiling(((1.9600+1.2816)/0.5)²) + 1 = ceiling(42.03) + 1 = 43+1 = 44
+        Exact power of the t-test (noncentral t distribution), calculated in SciPy.
         """
         r = run("jrc_ss_paired.R", "0.5", "1.0", "2")
         assert r.returncode == 0
@@ -514,10 +509,7 @@ class TestSsPaired:
 
     def test_tc_paired_007_n_exact_1sided_power090_c095(self):
         """TC-PAIRED-007: delta=0.5, sd=1.0, sides=1, power=0.90, C=0.95 → n=36
-        Independent: effect_size = 0.5; 1-sided z_α = qnorm(0.95) = 1.6449
-          z_β = qnorm(0.90) = 1.2816
-          n = ceiling(((1.6449+1.2816)/0.5)²) + 1 = ceiling(34.26) + 1 = 35+1 = 36
-        1-sided test requires fewer samples than 2-sided: 36 < 44. ✓
+        Exact power of the t-test (noncentral t distribution), calculated in SciPy.
         """
         r = run("jrc_ss_paired.R", "0.5", "1.0", "1")
         assert r.returncode == 0
@@ -558,11 +550,7 @@ class TestSsEquivalence:
 
     def test_tc_equiv_005_n_exact_power090_c095(self):
         """TC-EQUIV-005: delta=0.5, sd=1.0, sides=2, power=0.90, C=0.95 → n=45
-        Independent (TOST uses 1-sided z_α; 2-sided equivalence splits β over both
-        one-sided tests, so z_β = qnorm(1 - (1-power)/2)):
-          effect_size = 0.5; z_α = qnorm(0.95) = 1.6449; z_β = qnorm(0.95) = 1.6449
-          n = ceiling(((1.6449+1.6449)/0.5)²) + 1 = ceiling(43.29) + 1 = 44+1 = 45
-        Consistent with jrc_clinical_ss_means (equivalence, z_{1-(1-power)/2}). ✓
+        Exact power of the TOST procedure, calculated in SciPy.
         """
         r = run("jrc_ss_equivalence.R", "0.5", "1.0", "2")
         assert r.returncode == 0
@@ -572,17 +560,16 @@ class TestSsEquivalence:
         assert n == 45, f"Expected n=45 at power=0.90, C=0.95 (TOST), got {n}"
 
     def test_tc_equiv_006_n_exact_power095_c095(self):
-        """TC-EQUIV-006: delta=0.5, sd=1.0, sides=2, power=0.95, C=0.95 → n=53
-        Independent: z_α = qnorm(0.95) = 1.6449; z_β = qnorm(0.975) = 1.9600
-          n = ceiling(((1.6449+1.9600)/0.5)²) + 1 = ceiling(51.98) + 1 = 52+1 = 53
-        Higher power raises n from 45 (power=0.90) to 53 (power=0.95). ✓
+        """TC-EQUIV-006: delta=0.5, sd=1.0, sides=2, power=0.95, C=0.95 → n=54
+        Exact power of the TOST procedure, calculated in SciPy.
+        The normal approximation used up to v5.1.1 gave 53.
         """
         r = run("jrc_ss_equivalence.R", "0.5", "1.0", "2")
         assert r.returncode == 0
         n = extract_table_n(r, 0.95, 2)   # col 2 = C=0.95
-        print(f"  n (power=0.95, C=0.95, TOST): expected 53, got {n}")
+        print(f"  n (power=0.95, C=0.95, TOST): expected 54, got {n}")
         assert n is not None, f"Could not extract n:\n{combined(r)}"
-        assert n == 53, f"Expected n=53 at power=0.95, C=0.95 (TOST), got {n}"
+        assert n == 54, f"Expected n=54 at power=0.95, C=0.95 (TOST), got {n}"
 
 
 # ===========================================================================

@@ -10,7 +10,7 @@
 #   Tolerance intervals / Box-Cox   jr_boxcox_transform, jr_boxcox_backtransform,
 #                                   jr_kfactor, jr_ksample_one_side,
 #                                   jr_ksample_two_side, jr_auto_transform_normal
-#   Normal-approximation sample size jr_min_n_normal
+#   Exact t-test sample size jr_min_n_ttest
 #   Exact binomial sample size      jr_binom_min_n
 #   ICH Q1E batch poolability       jr_shelf_poolability
 #   SPC run rules                   jr_spc_rules
@@ -145,13 +145,58 @@ jr_auto_transform_normal <- function(x, alpha = JR_BOXCOX_ALPHA) {
 }
 
 # ===========================================================================
-# Normal-approximation sample size (jrc_ss_paired, jrc_ss_sigma,
-# jrc_ss_equivalence reference difference test)
-#   n = ceiling( ((z_alpha + z_beta) / effect)^2 ) + 1
+# Exact t-test sample size (jrc_ss_paired, jrc_ss_sigma, jrc_ss_equivalence)
+#
+# The smallest n for which the one-sample / paired t-test really has the
+# stated power, with sigma estimated from the sample. 'effect' = delta / sd.
+#   type "difference"   reject "no difference" when the true shift is 'effect';
+#                       two_sided selects a two-sided or one-sided test
+#   type "equivalence"  TOST with margin 'effect' and true difference 0: both
+#                       one-sided tests at level 1 - confidence must reject
+# The power is the integral over the distribution of s of the probability
+# that the mean passes, given s. This
+# equals the noncentral t result, and does not break down for large effects.
+# Up to v5.1.1 the normal formula ceiling(((z_a + z_b) / effect)^2) + 1 was
+# used, which is up to 3 too low (known answers check, 2026-12).
 # ===========================================================================
-jr_min_n_normal <- function(effect, power, confidence, two_sided = FALSE) {
-  z_alpha <- if (two_sided) stats::qnorm((1 + confidence) / 2) else stats::qnorm(confidence)
-  ceiling(((z_alpha + stats::qnorm(power)) / effect)^2) + 1
+# Mean of f(s) when s is the SD of a normal sample with df degrees of freedom
+# and sigma = 1; f counts as 0 above s_max. Simpson's rule on a fixed grid over
+# the range of s: integrate() stops on some of these integrals ("probably
+# divergent").
+jr_mean_over_s <- function(f, df, s_max = Inf) {
+  lo <- sqrt(stats::qchisq(1e-13, df) / df)
+  hi <- min(s_max, sqrt(stats::qchisq(1e-13, df, lower.tail = FALSE) / df))
+  if (hi <= lo) return(0)
+  s <- seq(lo, hi, length.out = 4001)
+  y <- f(s) * stats::dchisq(df * s^2, df) * 2 * df * s
+  w <- c(1, rep(c(4, 2), length.out = 3999), 1)
+  sum(w * y) * (s[2] - s[1]) / 3
+}
+
+jr_ttest_power <- function(n, effect, confidence, two_sided = FALSE,
+                           type = "difference") {
+  df    <- n - 1
+  shift <- effect * sqrt(n)
+  if (type == "equivalence") {
+    tc <- stats::qt(confidence, df)
+    return(jr_mean_over_s(function(s) 2 * stats::pnorm(shift - tc * s) - 1,
+                          df, s_max = shift / tc))   # above this s no mean passes
+  }
+  tc <- stats::qt(if (two_sided) (1 + confidence) / 2 else confidence, df)
+  jr_mean_over_s(function(s) stats::pnorm(shift - tc * s) +
+                   (if (two_sided) stats::pnorm(-shift - tc * s) else 0), df)
+}
+
+jr_min_n_ttest <- function(effect, power, confidence, two_sided = FALSE,
+                           type = "difference") {
+  ok <- function(n) jr_ttest_power(n, effect, confidence, two_sided, type) >= power
+  # Start at the normal approximation; the power rises with n
+  z_a <- stats::qnorm(if (two_sided && type == "difference") (1 + confidence) / 2 else confidence)
+  z_b <- stats::qnorm(if (type == "equivalence") (1 + power) / 2 else power)
+  n   <- max(2, ceiling(((z_a + z_b) / effect)^2))
+  while (!ok(n)) n <- n + 1
+  while (n > 2 && ok(n - 1)) n <- n - 1
+  n
 }
 
 # ===========================================================================
