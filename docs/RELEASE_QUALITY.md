@@ -26,6 +26,17 @@ shared the same assumptions.
    not write the code tries to break it. Every bug found becomes an OQ test, and
    its pattern is searched for in all other scripts.
 
+## Working efficiently
+
+1. **After a fix, run only the affected tests.** For a shared file such as
+   `bin/jr_helpers.R`, these are the tests of every script that uses it.
+2. **One full run per release:** the release OQ, on the release commit.
+3. **Give the independent review the exact range of changes**, for example
+   `git diff v5.1.0 HEAD`, and confirm the range before the review starts. A tag
+   alone reviews the wrong changes.
+4. **A second review only when the first one led to large changes.** Fixes that
+   were not reviewed again are named in the record.
+
 ## The record
 
 Create `docs/quality/vX.Y.Z.md` before the release commit, with one line per
