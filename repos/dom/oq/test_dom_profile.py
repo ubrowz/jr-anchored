@@ -52,6 +52,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-PRO-026  40 small sites pooled as "(other, 40 levels)" -> not
                   "enough"; each is counted as "cannot prove"
   TC-DOM-PRO-027  --positive with a quoted value that contains a comma
+  TC-DOM-PRO-028  Blank patient identifiers, or one of two --positive values
+                  absent -> stop
 
 Claim status (deviation from the prototype, decided 2026-12-23): the
 prototype's "minimum only" used samplesize.plan n_minimum (89 for 0.90 /
@@ -303,3 +305,11 @@ class TestDomProfile:
         md = report_text(run(SCRIPT, p, "--patient", "patient", "--label", "dx",
                              "--positive", '"AF, new",AF', "--dim", "site"))
         assert "| Positive records | 20 (66.7%) |" in md, md
+
+    def test_tc_dom_pro_028_blank_patient_and_absent_positive(self, tmp_path):
+        rows = [["" if i < 4 else f"p{i}", "AF" if i % 2 else "SR", "A"] for i in range(40)]
+        p = write_table(tmp_path, "t.csv", ["pid", "label", "site"], rows)
+        r = run(SCRIPT, p, "--patient", "pid", "--dim", "site")
+        assert r.returncode != 0 and "no patient identifier in 4 of 40 records" in combined(r)
+        r = run(SCRIPT, p, "--label", "label", "--positive", "AF,AFL", "--dim", "site")
+        assert r.returncode != 0 and "positive value 'AFL' does not occur in column 'label'" in combined(r)

@@ -68,7 +68,7 @@
 # script prints "\u2013" for it (TC-DOM-CHK-010).
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -80,7 +80,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.1"
+SCRIPT_VERSION <- "1.2"
 SCRIPT <- "jrc_dom_check"
 
 SILENT_PASS <- 0.80
@@ -189,23 +189,27 @@ num_or_na <- function(v) {
 }
 
 # Error per row: TRUE / FALSE / NA (cannot tell).
+yes_note <- function(use) NULL
 if (!is.null(a$correct)) {
   need(a$correct)
-  good <- if (length(a$correct_value)) dom_normalise(a$correct_value) else DOM_POSITIVE_WORDS
   v <- rows[[a$correct]]
-  err <- ifelse(v == "", NA, !(dom_normalise(v) %in% good))
+  yes <- dom_is_yes(v, a$correct_value, a$correct, "--correct-value")
+  yes_note <- function(use) if (length(a$correct_value)) dom_other_note(v[use], yes[use], a$correct, "wrong")
+  err <- ifelse(v == "", NA, !yes)
 } else if (!is.null(a$pred)) {
   need(a$pred, a$label)
   p <- rows[[a$pred]]; l <- rows[[a$label]]
   err <- ifelse(p == "" | l == "", NA, dom_normalise(p) != dom_normalise(l))
 } else {
   need(a$score, a$label)
-  pos <- if (length(a$positive)) dom_normalise(a$positive) else DOM_POSITIVE_WORDS
   s <- num_or_na(rows[[a$score]]); l <- rows[[a$label]]
   flagged <- if (a$lower_is_positive) s <= a$threshold else s >= a$threshold
-  err <- ifelse(is.na(s) | l == "", NA, flagged != (dom_normalise(l) %in% pos))
+  yes <- dom_is_yes(l, a$positive, a$label, "--positive")
+  yes_note <- function(use) if (length(a$positive)) dom_other_note(l[use], yes[use], a$label, "negative")
+  err <- ifelse(is.na(s) | l == "", NA, flagged != yes)
 }
 
+keep <- dom_filter_rows(rows, a$where, "--where")
 if (length(a$accept_values)) {
   ok <- dom_normalise(a$accept_values)
   rule <- list(text = sprintf("passes if %s is one of %s", a$check, paste(a$accept_values, collapse = ", ")),
@@ -218,12 +222,20 @@ if (length(a$accept_values)) {
   }
   low <- a$in_domain == "low"
   x <- num_or_na(rows[[a$check]])
+  # Text is not a refusal: it would give a report on a check that was not read.
+  all_numbers <- function(use) {
+    v <- rows[[a$check]][use & is.na(x) & rows[[a$check]] != ""]
+    if (length(v)) {
+      dom_stop(sprintf("--check column '%s' has text where a number is expected in %d record(s): %s. Write numbers with a decimal point, leave the cell empty when the check gave no value, or use --accept-values.",
+                       a$check, length(v), dom_list_values(v)))
+    }
+  }
+  all_numbers(keep)
   if (!is.na(a$cut)) {
     cut <- a$cut; basis <- "given"
   } else {
-    flt <- dom_parse_where(a$cut_on)
-    sel <- rep(TRUE, nrow(rows))
-    for (f in flt) sel <- sel & (if (f$col %in% cols) rows[[f$col]] %in% f$vals else FALSE)
+    sel <- dom_filter_rows(rows, a$cut_on, "--cut-on")
+    all_numbers(sel)
     vals <- sort(x[sel & !is.na(x)], method = "radix")
     if (!length(vals)) dom_stop(sprintf("--cut-on %s: no rows with a numeric '%s'", a$cut_on, a$check))
     k <- max(0, ceiling(a$pass_share * length(vals)) - 1)
@@ -237,11 +249,6 @@ if (length(a$accept_values)) {
 }
 
 filters <- dom_parse_where(a$where)
-keep <- rep(TRUE, nrow(rows))
-for (f in filters) {
-  if (!(f$col %in% cols)) dom_stop(sprintf("--where column '%s' is not in the table", f$col))
-  keep <- keep & (rows[[f$col]] %in% f$vals)
-}
 skipped <- integer(0)                         # first-occurrence order, as the prototype
 note_skip <- function(why) skipped[why] <<- if (is.na(skipped[why])) 1L else skipped[why] + 1L
 use <- rep(FALSE, nrow(rows))
@@ -251,8 +258,7 @@ for (r in which(keep)) {
   use[r] <- TRUE
 }
 if (!any(use)) dom_stop("no records left after reading and filtering")
-pid <- if (!is.null(a$patient)) rows[[a$patient]] else rep("", nrow(rows))
-pid[pid == ""] <- paste0("#row", which(pid == "") - 1L)
+pid <- if (!is.null(a$patient)) dom_patient_ids(rows[[a$patient]], a$patient, use) else paste0("#row", seq_len(nrow(rows)) - 1L)
 idx_all <- which(use)
 items <- data.frame(error = err[idx_all], value = value[idx_all], accepted = accepted[idx_all],
                     patient = pid[idx_all], stringsAsFactors = FALSE)
@@ -294,6 +300,7 @@ verdict <- function(r, limit) {
 overall <- evaluate("all records", seq_len(nrow(items)))
 reference <- NULL
 if (!is.null(a$reference)) {
+  dom_filter_rows(rows, a$reference, "--reference")
   rf <- dom_parse_where(a$reference)[[1]]
   rv <- if (rf$col %in% cols) item_rows[[rf$col]] else rep("", nrow(items))
   sel <- which(rv %in% rf$vals)
@@ -313,11 +320,19 @@ pct <- function(x) if (is.null(x) || is.na(x)) "\u2013" else dom_pct(x, 1)
 findings <- function() {
   out <- character(0)
   ref <- if (!is.null(reference)) reference else overall
-  ref_err <- if (is.na(ref$passed$est)) 0 else ref$passed$est
+  # Without a passed reference case its error is unknown, not zero: subgroups are
+  # then compared with --error-at-most only.
+  ref_err <- ref$passed$est
+  silent_limit <- max(if (is.na(ref_err)) -Inf else SILENT_FACTOR * ref_err, if (is.null(LIM)) -Inf else LIM)
   ref_name <- if (!is.null(reference)) reference$name else "all records"
   if (!is.na(overall$auc) && overall$auc < WEAK_AUROC) {
     out <- c(out, sprintf("**The check value relates only weakly to the errors** (AUROC %.2f; 0.5 = chance). It may still detect unfamiliar input, but it does not tell when the model will be wrong.",
                           overall$auc))
+  }
+  if (is.na(ref_err)) {
+    out <- c(out, sprintf("**No case of %s passes the check**, so the error among passed cases there is unknown and cannot be compared with. %s",
+                          ref_name, if (is.null(LIM)) "Silent failure was not tested: choose another `--reference` or give `--error-at-most`."
+                          else "Silent failure was judged against `--error-at-most` only."))
   }
   # The same records under another name (e.g. a missing value): report once.
   seen <- list(); aliases <- list(); is_alias <- list()
@@ -339,12 +354,12 @@ findings <- function() {
     for (k in seq_along(groups[[dim]])) {
       g <- groups[[dim]][[k]]; id <- paste(dim, k, sep = "\r")
       if (is_alias[[id]] || g$all$n < MIN_CASES) next
-      if (g$passed$n >= MIN_CASES && g$passed$lower > max(SILENT_FACTOR * ref_err, if (is.null(LIM)) 0 else LIM)) {
+      if (g$passed$n >= MIN_CASES && is.finite(silent_limit) && g$passed$lower > silent_limit) {
         fails[[length(fails) + 1]] <- list(dim = dim, g = g, aliases = aliases[[id]])
         next
       }
       if (1 - g$pass_share >= REFUSE_SHARE && g$refused$n >= MIN_CASES) {
-        p <- if (g$passed$n > 0) g$passed$est else ref_err
+        p <- if (g$passed$n > 0) g$passed$est else if (is.na(ref_err)) 0 else ref_err
         r <- g$refused$est
         if (r >= CATCH_FACTOR * p && r > p) catch[[dim]] <- c(catch[[dim]], list(g))
         else if (r == 0 || r < NOTHING_FACTOR * p) nothing[[length(nothing) + 1]] <- list(dim = dim, g = g)
@@ -354,9 +369,9 @@ findings <- function() {
   for (fl in fails) {
     g <- fl$g
     also <- if (length(fl$aliases)) sprintf(" (the same records as %s)", paste(fl$aliases, collapse = ", ")) else ""
-    wrong <- sprintf("the model is wrong on %s of the %d cases it passes (at least %s), against %s for %s",
+    wrong <- sprintf("the model is wrong on %s of the %d cases it passes (at least %s), against %s",
                      dom_pct(g$passed$est, 1), as.integer(g$passed$n), dom_pct(g$passed$lower, 1),
-                     dom_pct(ref_err, 1), ref_name)
+                     if (is.na(ref_err)) paste("a limit of", dom_g(LIM)) else sprintf("%s for %s", dom_pct(ref_err, 1), ref_name))
     text <- if (g$pass_share >= SILENT_PASS) {
       sprintf("**Silent failure \u2014 %s = %s%s:** the check passes %s of these cases, but %s.",
               fl$dim, g$name, also, dom_pct(g$pass_share), wrong)
@@ -406,9 +421,9 @@ coverage_table <- function(sign) {
     acc <- hv & items$value <= cut
     acc[is.na(acc)] <- FALSE
     k <- sum(items$error[acc]); n <- sum(acc)
-    up <- if (n > 0) dom_upper_bound(k, n, confidence) else NA_real_
+    up <- dom_error_rate(items$error[acc], items$patient[acc], confidence, boot)$upper
     caught <- if (n_err > 0) (n_err - k) / n_err else NA_real_
-    out <- c(out, sprintf("| %s | %s | %s | %s | %s |", dom_pct(n / nrow(items)), dom_fmt_t(sign * cut),
+    out <- c(out, sprintf("| %s | %s | %s | %s | %s |", dom_pct(n / nrow(items)), dom_fmt_exact(sign * cut),
                           dom_pct(k / n, 1), dom_p3(up), if (is.na(caught)) "\u2013" else dom_pct(caught)))
   }
   out
@@ -427,11 +442,12 @@ out <- c(
   sprintf("| Check | %s (cut: %s) |", rule$text, rule$basis),
   sprintf("| Passed | %d (%s) |", as.integer(overall$passed$n), dom_pct(overall$pass_share, 1)),
   paste0("| Claim on passed cases | ",
-         if (!is.null(LIM)) sprintf("error \u2264 %s, one-sided %s", dom_g(LIM), dom_pct(confidence)) else "none (descriptive)", " |"),
+         if (!is.null(LIM)) sprintf("error \u2264 %s, one-sided %s", dom_g(LIM), jr_conf_pct(confidence)) else "none (descriptive)", " |"),
   "")
 for (why in names(skipped)) out <- c(out, sprintf("Note: %d records \u2014 %s.", skipped[[why]], why))
 notes <- dom_missing_notes(rows, c(a$check, a$correct, a$pred, a$score, a$label, a$patient,
                                    vapply(dims, function(d) d$column, "")))
+notes <- c(yes_note(use), notes)
 if (length(notes)) out <- c(out, paste("Note:", notes))
 if (length(skipped) || length(notes)) out <- c(out, "")
 
@@ -454,8 +470,16 @@ if (!is.null(reference)) {
 }
 
 f <- findings()
+level_n <- unlist(lapply(groups, function(gs) vapply(gs, function(g) g$all$n, 0)))
+n_small <- sum(level_n < MIN_CASES)
 out <- c(out, "## Findings", "",
-         if (length(f)) paste("-", f) else "No silent failure, and no subgroup where the check refuses for nothing.", "")
+         if (length(f)) paste("-", f),
+         if (length(f)) "",
+         if (!length(dims)) "Subgroups were not tested for silent failure: no `--dim` was given."
+         else if (n_small == length(level_n)) sprintf("Subgroups were not tested: every level has fewer than %d cases.", MIN_CASES)
+         else if (!length(f)) "No silent failure, and no subgroup where the check refuses for nothing.",
+         if (n_small > 0 && n_small < length(level_n)) c("", sprintf("Not tested: %d level(s) with fewer than %d cases.", n_small, MIN_CASES)),
+         "")
 
 if (length(dims) == 0) {
   out <- c(out, "## Per dimension", "",

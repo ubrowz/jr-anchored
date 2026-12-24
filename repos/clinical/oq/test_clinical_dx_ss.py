@@ -263,3 +263,12 @@ class TestClinicalDxSSExact:
                 "--spec-goal", "0.90", "--prevalence", "0.10")
         assert r.returncode != 0
         assert "--spec-expected must be strictly between 0 and 1" in combined(r)
+
+    def test_tc_clin_dxss_023_exact_power_keeps_every_subject(self):
+        """TC-CLIN-DXSS-023: 100 x 0.29 = 29 positives; expected sensitivity 1, so the power is 1
+        (0.9^29 = 0.047 < 0.05). v1.2 used 28 positives and printed power 0."""
+        r = run(SCRIPT, *EXACT, "--sens-expected", "1", "--sens-goal", "0.90",
+                "--spec-expected", "0.95", "--spec-goal", "0.80", "--prevalence", "0.29")
+        out = combined(r)
+        assert report_int(r, "N TOTAL") == 100, out
+        assert "Power at N (expected arm sizes): sens 1.000" in out, out

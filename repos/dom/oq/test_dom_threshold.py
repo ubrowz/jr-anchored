@@ -37,6 +37,18 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   calibration negatives -> flags exactly the certified 64
   TC-DOM-THR-021  Scores with 15 digits, both sides: the printed threshold,
                   read back, misses / flags exactly the certified number
+  TC-DOM-THR-022  Labels AF / SR without --positive -> stop that names them;
+                  with --positive AF the other labels are listed as counted
+                  negative
+  TC-DOM-THR-023  Blank patient identifiers -> stop with their number;
+                  accepted when a filter leaves them out
+  TC-DOM-THR-024  --where with one value that does not occur -> stop that
+                  names it and the values present
+  TC-DOM-THR-025  Confidence 0.975 and 0.999 printed as 97.5% and 99.9%
+  TC-DOM-THR-026  Confidence of every candidate threshold = binomial tail
+                  (Python), rounded down
+  TC-DOM-THR-027  Output folder with a space -> the report's SHA-256 is in the
+                  run log
 
 Numeric references (TC-003/004), exact one-sided 95 % Clopper-Pearson upper
 bound on the error rate, n = 100: f = 4 -> qbeta(0.95, 5, 96) = 0.0892 <= 0.10,
@@ -45,6 +57,8 @@ threshold is the 5th lowest positive score, 5. n = 200 negatives: 12 allowed
 (reference samplesize.max_failures(200, 0.10) = 12).
 """
 import csv
+import hashlib
+import math
 import os
 import random
 import re
@@ -56,7 +70,7 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 from conftest import (run, combined, data, report_path, report_text, same_report, write_table,
-                      reference_module, run_direct_rscript)
+                      reference_module, run_direct_rscript, run_log)
 
 SCRIPT = "jrc_dom_threshold.R"
 
@@ -225,7 +239,7 @@ class TestDomThreshold:
         r = run(SCRIPT, data("dom_ranks.csv"), "--score", "score", "--label", "y",
                 "--where", "role=calibration", "--sensitivity-at-least", "0.9")
         assert r.returncode != 0
-        assert "--where column 'role' not in" in combined(r)
+        assert "--where column 'role' is not in the table" in combined(r)
 
     def test_tc_dom_thr_019_direct_rscript_blocked_without_renv(self):
         r = run_direct_rscript("repos/dom/R/jrc_dom_threshold.R", *demo_args())
@@ -259,3 +273,64 @@ class TestDomThreshold:
                                  "--patient", "patient", flag, "0.90", "--boot", "0"))
             t = float(re.search(r"<!-- jr-dom-threshold: (\S+) -->", md).group(1))
             assert count(t), (flag, t)
+
+    def test_tc_dom_thr_022_unknown_label_stops(self, tmp_path):
+        rows = [[i, 0.6 + i / 200, "AF"] for i in range(40)] + [[i, i / 200, "SR"] for i in range(40, 80)]
+        rows += [[i, 0.2, "unknown"] for i in range(80, 85)]
+        p = write_table(tmp_path, "t.csv", ["id", "score", "label"], rows)
+        args = [p, "--score", "score", "--label", "label", "--specificity-at-least", "0.90", "--boot", "0"]
+        r = run(SCRIPT, *args)
+        assert r.returncode != 0
+        assert "not a known yes or no word: 'AF', 'SR', 'unknown'" in combined(r)
+        md = report_text(run(SCRIPT, *args, "--positive", "AF"))
+        assert "| Positive / negative records | 40 / 45 |" in md, md
+        assert "Counted as negative in 'label': 'SR' (40 records), 'unknown' (5 records)." in md, md
+        r = run(SCRIPT, *args, "--positive", "AFib")
+        assert r.returncode != 0 and "--positive 'AFib' does not occur in column 'label'" in combined(r)
+
+    def test_tc_dom_thr_023_blank_patient_stops(self, tmp_path):
+        rows = [["" if i < 30 else f"p{i}", 0.5 + i / 200, 1, "a" if i < 30 else "b"] for i in range(70)]
+        p = write_table(tmp_path, "t.csv", ["pid", "score", "label", "part"], rows)
+        args = [p, "--score", "score", "--label", "label", "--patient", "pid", "--sensitivity-at-least", "0.90",
+                "--boot", "0"]
+        r = run(SCRIPT, *args)
+        assert r.returncode != 0
+        assert "column 'pid' has no patient identifier in 30 of 70 records" in combined(r)
+        assert "| Patients | 40 |" in report_text(run(SCRIPT, *args, "--where", "part=b"))
+
+    def test_tc_dom_thr_024_where_value_not_in_table(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["site", "score", "label"],
+                        [["Zurich" if i % 2 else "Bern", 0.9, 1] for i in range(60)])
+        r = run(SCRIPT, p, "--score", "score", "--label", "label", "--sensitivity-at-least", "0.80",
+                "--where", "site=Zurich,Geneva")
+        assert r.returncode != 0
+        assert "--where: value 'Geneva' does not occur in column 'site'; it has 'Bern', 'Zurich'" in combined(r)
+
+    def test_tc_dom_thr_025_confidence_not_rounded_up(self):
+        for c, txt in (("0.975", "97.5%"), ("0.999", "99.9%")):
+            md = report_text(run(SCRIPT, *demo_args(), "--confidence", c, "--boot", "0"))
+            assert f"| Confidence | one-sided {txt} |" in md and f"With {txt} confidence" in md, md
+
+    def test_tc_dom_thr_026_candidate_confidence(self):
+        md = report_text(run(SCRIPT, *demo_args(), "--boot", "0"))
+        n_pos, n_neg = (int(v) for v in re.search(r"negative records \| (\d+) / (\d+)", md).groups())
+        n_checked = 0
+        for what, n in (("Sensitivity", n_pos), ("Specificity", n_neg)):
+            part = md.split(f"## {what} at least 0.9")[1].split("\n## ")[0]
+            for j, shown in re.findall(r"^\| [^|]*\| (\d+) \| [^|]+ \| [01]\.\d{3} \| (\S+) \|$", part, re.M):
+                conf = 1 - sum(math.comb(n, i) * 0.1 ** i * 0.9 ** (n - i) for i in range(int(j) + 1))
+                want = ">99.9%" if conf > 0.999 else f"{math.floor(conf * 1000) / 10:.1f}%"
+                assert shown == want, (what, j, conf, shown)
+                n_checked += 1
+        assert n_checked >= 10, md
+
+    def test_tc_dom_thr_027_output_hash_with_space(self, tmp_path, monkeypatch):
+        folder = tmp_path / "out dir's"
+        folder.mkdir()
+        monkeypatch.setenv("JR_OUT_DIR", str(folder))
+        r = run(SCRIPT, *demo_args(), "--boot", "0")
+        assert "could not hash" not in combined(r), combined(r)
+        report = next(folder.glob("*_jrc_dom_threshold.md"))
+        with open(run_log(), encoding="utf-8", errors="replace") as fh:
+            assert any(hashlib.sha256(report.read_bytes()).hexdigest() in line and report.name in line
+                       for line in fh)

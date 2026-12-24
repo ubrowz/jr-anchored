@@ -10,7 +10,7 @@
 #
 # Reference: Passing H, Bablok W (1983). J Clin Chem Clin Biochem 21:709-720.
 #
-# Version: 1.2
+# Version: 1.3
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -53,7 +53,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -209,7 +209,7 @@ slope_hi  <- pb_res$slope_ci[2]
 alpha_lo  <- pb_res$intercept_ci[1]
 alpha_hi  <- pb_res$intercept_ci[2]
 n         <- pb_res$n
-conf_pct  <- round(conf * 100)
+conf_pct  <- jr_conf_pct(conf)
 
 # Proportionality test (slope = 1)
 slope_includes_1 <- (slope_lo <= 1 && slope_hi >= 1)
@@ -223,7 +223,7 @@ intercept_includes_0 <- (alpha_lo <= 0 && alpha_hi >= 0)
 cat("\n")
 cat("=================================================================\n")
 cat("  Passing-Bablok Regression\n")
-cat(sprintf("  File: %s   n = %d   Confidence: %d%%\n", basename(data_file), n, conf_pct))
+cat(sprintf("  File: %s   n = %d   Confidence: %s\n", basename(data_file), n, conf_pct))
 cat("=================================================================\n\n")
 
 if (!is.na(kendall_tau) && kendall_tau <= 0) {
@@ -237,7 +237,7 @@ cat(sprintf("  Slope     (\u03b2):      %.4f   [%.4f, %.4f]\n", slope, slope_lo,
 cat(sprintf("  Intercept (\u03b1):      %.4f   [%.4f, %.4f]\n\n", intercept, alpha_lo, alpha_hi))
 
 cat(sprintf("  --- Proportionality Test (slope = 1) ---\n"))
-cat(sprintf("  %d%% CI for slope: [%.4f, %.4f]\n", conf_pct, slope_lo, slope_hi))
+cat(sprintf("  %s CI for slope: [%.4f, %.4f]\n", conf_pct, slope_lo, slope_hi))
 if (slope_includes_1) {
   cat("  Slope CI includes 1: methods do not differ proportionally (p > 0.05 equivalent).\n\n")
 } else {
@@ -245,7 +245,7 @@ if (slope_includes_1) {
 }
 
 cat(sprintf("  --- Systematic Bias Test (intercept = 0) ---\n"))
-cat(sprintf("  %d%% CI for intercept: [%.4f, %.4f]\n", conf_pct, alpha_lo, alpha_hi))
+cat(sprintf("  %s CI for intercept: [%.4f, %.4f]\n", conf_pct, alpha_lo, alpha_hi))
 if (intercept_includes_0) {
   cat("  Intercept CI includes 0: no constant bias detected.\n\n")
 } else {
@@ -309,7 +309,7 @@ cat(sprintf("\u2728 Saving plot to: %s\n\n", out_file))
 
 jr_save_titled_png(
   out_file,
-  sprintf("Passing-Bablok Regression  |  File: %s  |  n=%d  slope=%.4f  intercept=%.4f  %d%% CI",
+  sprintf("Passing-Bablok Regression  |  File: %s  |  n=%d  slope=%.4f  intercept=%.4f  %s CI",
           basename(data_file), n, slope, intercept, conf_pct),
   list(p_plot),
   width = 2400,

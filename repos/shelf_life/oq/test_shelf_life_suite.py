@@ -1355,3 +1355,18 @@ class TestShelfLifeBatchModels:
         out = combined(r)
         assert r.returncode != 0, out
         assert "--pool requires a 'batch' column" in out, out
+
+    def test_tc_shelf_lin_029_confidence_not_rounded(self):
+        """TC-SHELF-LIN-029: confidence 0.975 is printed as 97.5%, not 98%."""
+        out = combined(run("jrc_shelf_life_linear.R", data("shelf_life_linear_homogeneous.csv"), "80.0", "0.975"))
+        assert "one-sided 97.5% CI bound" in out and "98%" not in out, out
+
+    def test_tc_shelf_ext_017_confidence_not_rounded(self, tmp_path):
+        """TC-SHELF-EXT-017: a model made at confidence 0.975 is reported as 97.5%, not 98%."""
+        with open(data("shelf_life_extrapolate_model.csv"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert text.count("0.95") == 1, text
+        path = tmp_path / "m_model.csv"
+        path.write_text(text.replace("0.95", "0.975"), encoding="utf-8")
+        out = combined(run("jrc_shelf_life_extrapolate.R", str(path), "30"))
+        assert "one-sided 97.5%" in out and "98%" not in out, out

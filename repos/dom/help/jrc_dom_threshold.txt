@@ -30,9 +30,12 @@ Arguments:
        --specificity-at-least L the lowest threshold that still guarantees
                                 specificity >= L (give one or both)
        --patient COL            patient column; records of one patient are
-                                not independent and are counted once
+                                not independent and are counted once. A blank
+                                identifier stops the run
        --positive VALUE         label value meaning positive (repeatable);
-                                default 1, true, yes, y, pos, positive
+                                default 1, true, yes, y, pos, positive.
+                                Without it, a label that is not a known yes
+                                or no word stops the run
        --lower-is-positive      a lower score means positive
        --where COLUMN=V[,V]     keep only these rows, e.g. role=calibration
                                 (repeatable; all must hold)

@@ -237,3 +237,8 @@ class TestCorrRegressionNumeric:
         print(f"  R-squared: expected 1.000 ± 0.001, got {r2:.4f}")
         assert abs(r2 - 1.000) < 0.001, \
             f"Expected R-squared = 1.000 ± 0.001, got {r2:.4f}"
+
+    def test_tc_corr_r_017_confidence_not_rounded(self):
+        """TC-CORR-R-017: confidence 0.975 is printed as 97.5%, not 98%."""
+        out = combined(run("jrc_corr_regression.R", data("corr_linear.csv"), "--conf", "0.975"))
+        assert "Confidence: 97.5%" in out and "98%" not in out, out

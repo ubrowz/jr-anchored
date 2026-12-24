@@ -127,3 +127,8 @@ class TestClinicalSSSurvival:
         r = run_direct_rscript("repos/clinical/R/jrc_clinical_ss_survival.R", *SUP)
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
+
+    def test_tc_clin_surv_012_dropout_whole_number(self):
+        """TC-CLIN-SURV-012: n / (1 - dropout) is a whole number; floating point must not add a subject."""
+        r = run(SCRIPT, *SUP, "--event-prob", "0.2655", "--dropout", "0.07")
+        assert "ENROLL 500 + 500 = 1000" in combined(r), combined(r)

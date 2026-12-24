@@ -262,3 +262,9 @@ class TestCorrPearsonExcludedRows:
         assert r.returncode == 0, f"Expected exit 0:\n{out}"
         assert "2 row(s) excluded (missing or non-numeric x or y): 3, 8" in out, out
         assert "n = 8" in out, out
+
+    def test_tc_corr_p_018_confidence_not_rounded(self):
+        """TC-CORR-P-018: confidence 0.975 is printed as 97.5%, not 98%."""
+        out = combined(run("jrc_corr_pearson.R", data("corr_linear.csv"), "--conf", "0.975"))
+        assert "Confidence: 97.5%" in out and "98%" not in out, out
+        assert "97.5% CI:" in out, out

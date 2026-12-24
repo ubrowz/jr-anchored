@@ -7,7 +7,7 @@
 #
 # Usage: jrc_corr_regression <data.csv> [--xcol x] [--ycol y] [--conf 0.95]
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -50,7 +50,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -120,7 +120,7 @@ b1_lo    <- ci_all[2, 1]; b1_hi <- ci_all[2, 2]
 fitted_vals <- fitted(fit)
 resids      <- residuals(fit)
 
-conf_pct   <- round(conf * 100)
+conf_pct   <- jr_conf_pct(conf)
 p_str      <- if (p_overall < 0.0001) formatC(p_overall, format = "e", digits = 4) else sprintf("%.4f", p_overall)
 sig_label  <- if (p_overall < 0.05) "significant" else "not significant"
 
@@ -130,7 +130,7 @@ sig_label  <- if (p_overall < 0.05) "significant" else "not significant"
 cat("\n")
 cat("=================================================================\n")
 cat("  Simple Linear Regression\n")
-cat(sprintf("  File: %s   n = %d   Confidence: %d%%\n", basename(data_file), n, conf_pct))
+cat(sprintf("  File: %s   n = %d   Confidence: %s\n", basename(data_file), n, conf_pct))
 cat("=================================================================\n\n")
 
 cat(sprintf("  Model: %s = %.4f + %.4f * %s\n\n", ycol, b0, b1, xcol))

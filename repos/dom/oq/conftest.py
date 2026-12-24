@@ -193,8 +193,13 @@ def normalise(md):
                 or line.startswith("**Not compared:**") \
                 or line.startswith("Byte-identical copies only:"):   # dupcheck: v1 has no similarity checks
             continue
+        if line.startswith("Subgroups were not tested") or line.startswith("Not tested: "):
+            continue                                                # all-clear only for tests made (v1.2)
         if not line.strip() and keep and not keep[-1].strip():
             continue
+        # Threshold candidates: R rounds the confidence down to 0.1%, the reference
+        # to the nearest whole percent. TC-DOM-THR-026 checks the values themselves.
+        line = re.sub(r"^(\| [^|]*\| \d+ \| [^|]+ \| [01]\.\d{3} \|) >?[\d.]+% \|$", r"\1", line)
         line = line.replace("`python -m jr_domain.subgroups`", "`SUBGROUPS`")
         line = line.replace("`jrc_dom_subgroups`", "`SUBGROUPS`")
         keep.append(line)

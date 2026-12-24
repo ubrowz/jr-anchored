@@ -32,11 +32,14 @@ Arguments:
        --score COL           a score; an error is (score >= threshold) != label
        --label COL           the reference label (with --pred or --score)
        --threshold T         the frozen threshold (with --score)
-       --positive V          label value meaning positive (with --score)
+       --positive V          label value meaning positive (with --score);
+                             needed when the labels are not plain yes/no
+                             words or 1/0, as --correct-value for --correct
        --lower-is-positive   a lower score means positive (with --score)
        The check:
        --check COL           column with the check's value or verdict; a
-                             missing value counts as refused
+                             missing value counts as refused, text in a
+                             numeric check stops the run
        --accept-values V     values meaning pass, for a pass/fail check
                              (repeatable)
        --in-domain low|high  numeric check: low values pass (a distance) or

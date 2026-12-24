@@ -41,6 +41,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-DUP-023  Identifier column empty in either table -> non-zero exit
   TC-DOM-DUP-024  Some rows without an identifier -> counted in the report
   TC-DOM-DUP-025  --test NAME=PATH -> the run log has the SHA-256 of the file
+  TC-DOM-DUP-026  Compared folders -> run log holds the file count and the
+                  hash of the sorted "md5  path" lines (hashlib)
 
 Scope (decided 2026-12-23): v1 has the ids and files checks only. The
 prototype's image, signal and vector similarity checks need unpinned
@@ -52,6 +54,7 @@ import hashlib
 import os
 import re
 import sys
+import time
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -275,3 +278,18 @@ class TestDomDupcheck:
         with open(tst, "rb") as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()
         assert entries and entries[-1][-1] == digest, entries
+
+    def test_tc_dom_dup_026_folders_are_in_the_run_log(self, tmp_path):
+        name = f"train set {time.time_ns()}"          # unique: the log keeps earlier runs
+        ref, tst = tmp_path / name, tmp_path / "test"
+        (ref / "sub").mkdir(parents=True)
+        tst.mkdir()
+        for path, content in ((ref / "b.bin", b"1"), (ref / "sub" / "a.bin", b"2"), (tst / "c.bin", b"3")):
+            path.write_bytes(content)
+        run(SCRIPT, "files", "--reference", str(ref), "--test", f"demo={tst}")
+        lines = sorted(f"{hashlib.md5(f.read_bytes()).hexdigest()}  {f.relative_to(ref).as_posix()}"
+                       for f in ref.rglob("*") if f.is_file())
+        digest = hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest()
+        with open(run_log(), encoding="utf-8", errors="replace") as fh:
+            entries = [l.rstrip("\n").split("\t") for l in fh if name in l and "jrrun_input" in l]
+        assert entries and entries[-1][2:] == [f"{name} (2 files)", digest], entries

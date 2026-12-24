@@ -44,7 +44,7 @@
 #   2nd ed., Chapman & Hall/CRC, Chapter 7 (comparing time-to-event data).
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -55,7 +55,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
@@ -175,7 +175,7 @@ arm_sizes <- function(pe_use) {
   c(treat = n_t, control = n_c, total = n_t + n_c)
 }
 
-enrolled <- function(n) ceiling(n / (1 - dropout))
+enrolled <- function(n) jr_ceiling(n / (1 - dropout))
 
 ev <- ceiling(events_required())
 n  <- arm_sizes(event_prob)

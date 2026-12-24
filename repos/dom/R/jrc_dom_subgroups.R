@@ -63,7 +63,7 @@
 #   JR Anchored, Operating-domain guideline for AI in medical devices, stage 4.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -75,7 +75,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.1"
+SCRIPT_VERSION <- "1.2"
 SCRIPT <- "jrc_dom_subgroups"
 
 SHIFT_AUROC <- 0.02
@@ -293,7 +293,7 @@ row_of <- function(g, first) {
 # ---------------------------------------------------------------------------
 
 n_pos <- sum(cases$positive)
-conf_txt <- dom_pct(confidence)
+conf_txt <- jr_conf_pct(confidence)
 claim <- c(if (!is.null(SL)) paste("sensitivity \u2265", dom_g(SL)),
            if (!is.null(PL)) paste("specificity \u2265", dom_g(PL)))
 claim <- if (length(claim)) paste(claim, collapse = " and ") else "none (descriptive)"
@@ -348,7 +348,10 @@ out <- c(out, "")
 
 f <- findings()
 out <- c(out, "## Findings", "",
-         if (length(f)) paste("-", f) else "No subgroup was shown to be worse and none showed a threshold shift.", "")
+         if (length(f)) paste("-", f),
+         if (length(f)) "",
+         if (!length(dims)) "Subgroups were not tested: no `--dim` was given."
+         else if (!length(f)) "No subgroup was shown to be worse and none showed a threshold shift.", "")
 
 if (length(dims) == 0) {
   out <- c(out, "## Per dimension", "",

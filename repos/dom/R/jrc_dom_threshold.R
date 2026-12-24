@@ -65,7 +65,7 @@
 #   JR Anchored, Operating-domain guideline for AI in medical devices, stage 2.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -77,7 +77,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.1"
+SCRIPT_VERSION <- "1.2"
 SCRIPT <- "jrc_dom_threshold"
 
 # ---------------------------------------------------------------------------
@@ -228,7 +228,9 @@ if (!is.na(spec_lim)) sides$spec <- make_side("spec", spec_lim)
 tu <- function(t) dom_to_table_units(data, t)
 source_name <- basename(table_path)
 n_pos <- sum(cases$positive)
-conf_txt <- dom_pct(confidence)
+conf_txt <- jr_conf_pct(confidence)
+# Rounded down: a candidate just below --confidence must not seem to reach it.
+conf_floor <- function(p) if (p > 0.999) ">99.9%" else paste0(jr_round_down(100 * p, 1), "%")
 
 out <- c(
   paste("# Threshold certificate:", source_name), "",
@@ -273,7 +275,7 @@ for (s in sides) {
            "| --- | --- | --- | --- | --- |")
   for (cd in s$candidates) {
     out <- c(out, sprintf("| %s | %d | %s | %.3f | %s |", cd$tag, cd$j, dom_fmt_exact(tu(cd$t)),
-                          (s$n_records - cd$j) / s$n_records, dom_pct(cd$conf)))
+                          (s$n_records - cd$j) / s$n_records, conf_floor(cd$conf)))
   }
   out <- c(out, "")
   if (boot > 0 && !is.na(s$threshold)) {

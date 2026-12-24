@@ -225,3 +225,9 @@ class TestPassingBablokExact:
         out = combined(r)
         assert r.returncode == 0, out
         assert "Kendall's tau = -1.000 <= 0" in out, out
+
+    def test_tc_corr_pb_018_confidence_not_rounded(self):
+        """TC-CORR-PB-018: confidence 0.975 is printed as 97.5%, not 98%."""
+        out = combined(run("jrc_corr_passing_bablok.R", data("corr_linear.csv"), "--conf", "0.975"))
+        assert "Confidence: 97.5%" in out and "98%" not in out, out
+        assert "97.5% CI for slope:" in out, out

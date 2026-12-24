@@ -35,6 +35,9 @@ Arguments:
        from the .lst file's folder. Tables may be CSV, TSV or semicolon-
        separated.
 
+       For a folder or list the run log holds the number of files and the
+       SHA-256 of the sorted lines "<md5>  <path in the folder>".
+
 Output:  A Markdown report, printed and written to the output folder
          (JR_OUT_DIR, default ~/Downloads) as
          <YYYYMMDD_HHMMSS>_jrc_dom_dupcheck.md; with --pairs also

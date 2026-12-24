@@ -24,7 +24,7 @@
 # Both thresholds are documented in the help file as design decisions.
 #
 # Author: Joep Rous
-# Version: 1.4
+# Version: 1.5
 
 # ---------------------------------------------------------------------------
 # Argument validation
@@ -65,7 +65,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.4"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.5"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Report function (requires JR Anchored Validation Pack)
@@ -84,7 +84,7 @@ save_extrapolate_report <- function(model_file, source_f, run_ts,
   dt_str    <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   report_id <- paste0("VR-SHELF-EXT-", format(Sys.time(), "%Y%m%d-%H%M%S"))
 
-  ci_pct      <- sprintf("one-sided %.0f%%", confidence * 100)
+  ci_pct      <- paste("one-sided", jr_conf_pct(confidence))
   bound_label <- if (direction == "low") "Lower" else "Upper"
   v_color <- if (spec_ok) "#155724" else "#721c24"
   v_bg    <- if (spec_ok) "#d4edda"  else "#f8d7da"
@@ -367,7 +367,7 @@ spec_ok  <- if (direction == "low") ci_bound >= spec_limit else ci_bound <= spec
 # Output
 # ---------------------------------------------------------------------------
 
-ci_pct       <- sprintf("one-sided %.0f%%", confidence * 100)
+ci_pct       <- paste("one-sided", jr_conf_pct(confidence))
 bound_label  <- if (direction == "low") "Lower" else "Upper"
 
 cat("\n")

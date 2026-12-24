@@ -45,6 +45,8 @@ Maps to validation plan JR-VP-DOM-001 as follows:
   TC-DOM-SUB-025  --where with a quoted value that contains a comma
   TC-DOM-SUB-026  Unnamed first column (pandas index) -> read normally
   TC-DOM-SUB-027  Labels '+' and '-' -> '-' is a value, not missing
+  TC-DOM-SUB-028  Claim not met and no --dim -> "subgroups were not tested",
+                  no all-clear; confidence 0.975 as 97.5%
 
 Numeric references: exact bounds and verdicts from the reference (Clopper-
 Pearson by bisection on the binomial CDF; the R script uses qbeta).
@@ -327,3 +329,11 @@ class TestDomSubgroups:
         md = report_text(run(SCRIPT, p, *self.ARGS, "--positive", "+"))
         assert "| Positive / negative records | 30 / 30 |" in md, md
         assert "Left out" not in md
+
+    def test_tc_dom_sub_028_no_all_clear_without_dim(self, tmp_path):
+        rows = [[i, 0.9, 1] for i in range(40)] + [[i, 0.1 if i < 80 else 0.5, 0] for i in range(40, 142)]
+        p = write_table(tmp_path, "t.csv", ["id", "score", "label"], rows)
+        md = report_text(run(SCRIPT, p, "--score", "score", "--label", "label", "--threshold", "0.3",
+                             "--specificity-at-least", "0.90", "--confidence", "0.975"))
+        assert "**not met**" in md and "Subgroups were not tested" in md, md
+        assert "No subgroup was shown to be worse" not in md and "one-sided 97.5%" in md, md

@@ -46,8 +46,10 @@ jr_log_report <- function(docx_path) {
 
 jr_sha256_file <- function(path) {
   fp <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  # system2() does not quote: a space in the path would split it in two
+  quoted <- function(p) shQuote(p, type = if (.Platform$OS.type == "windows") "cmd" else "sh")
   raw <- tryCatch(
-    system2("shasum", args = c("-a", "256", fp), stdout = TRUE, stderr = FALSE),
+    system2("shasum", args = c("-a", "256", quoted(fp)), stdout = TRUE, stderr = FALSE),
     error = function(e) character(0)
   )
   if (length(raw) > 0L && nchar(raw[1L]) > 0L) {
@@ -56,7 +58,7 @@ jr_sha256_file <- function(path) {
   if (.Platform$OS.type == "windows") {
     fp_win <- normalizePath(path, winslash = "\\", mustWork = FALSE)
     raw2 <- tryCatch(
-      system2("certutil", args = c("-hashfile", fp_win, "SHA256"),
+      system2("certutil", args = c("-hashfile", quoted(fp_win), "SHA256"),
               stdout = TRUE, stderr = FALSE),
       error = function(e) character(0)
     )
@@ -471,6 +473,14 @@ jr_round_up <- function(x, digits = 4) {
   dn <- round(y - 10^-digits, digits)
   sprintf("%.*f", digits, ifelse(dn >= x, dn, y))
 }
+
+# A confidence level as a percentage, never rounded: 0.975 is "97.5%", not "98%".
+jr_conf_pct <- function(confidence) sprintf("%.10g%%", confidence * 100)
+
+# ceiling() and floor() of a computed number of subjects: 21 / (1 - 0.3) is
+# 30.000000000000004 in floating point and must give 30, not 31.
+jr_ceiling <- function(x) ceiling(x - 1e-9 * pmax(1, abs(x)))
+jr_floor   <- function(x) floor(x + 1e-9 * pmax(1, abs(x)))
 
 # A data value (for example a cutoff) with as many digits as it needs to read
 # back as exactly the same number.

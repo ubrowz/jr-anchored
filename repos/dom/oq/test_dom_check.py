@@ -54,6 +54,18 @@ Maps to validation plan JR-VP-DOM-001 as follows:
                   "costs availability and protects nothing"
   TC-DOM-CHK-029  --accept-values none -> 'none' counts as a value; without
                   naming it, the report says it was read as missing
+  TC-DOM-CHK-030  Unknown words in --correct or --label -> stop; with
+                  --correct-value the others are listed as counted wrong
+  TC-DOM-CHK-031  Blank patient identifiers -> stop with their number
+  TC-DOM-CHK-032  Decimal commas or words in a numeric check column -> stop
+                  that names them; also in the --cut-on rows
+  TC-DOM-CHK-033  Cuts table: upper bound as in the main table for the same
+                  cases (60 patients, 5 records each), cut printed exactly
+  TC-DOM-CHK-034  No reference case passes -> its error is unknown: no silent
+                  failure claimed, said in the report; --error-at-most still
+                  judges
+  TC-DOM-CHK-035  No --dim, or only levels below 10 cases -> "not tested"
+                  instead of an all-clear
 
 Numeric references: from the reference implementation (exact bounds by
 bisection on the binomial CDF; R uses qbeta). TC-008 "too few (< 59)": 0
@@ -291,13 +303,13 @@ class TestDomCheck:
         r = run(SCRIPT, data("dom_check_sites.csv"), "--correct", "correct", "--check", "distance",
                 "--in-domain", "low", "--cut-on", "role=nosuchrole")
         assert r.returncode != 0
-        assert "--cut-on role=nosuchrole: no rows with a numeric 'distance'" in combined(r)
+        assert "--cut-on: value 'nosuchrole' does not occur in column 'role'" in combined(r)
 
     def test_tc_dom_chk_022_reference_without_rows(self):
         r = run(SCRIPT, *sites_args("--correct", "correct", "--check", "distance", "--in-domain", "low",
                                     "--cut", "1", "--reference", "site=Z"))
         assert r.returncode != 0
-        assert "--reference site=Z: no such rows" in combined(r)
+        assert "--reference: value 'Z' does not occur in column 'site'" in combined(r)
 
     def test_tc_dom_chk_023_file_not_found(self):
         r = run(SCRIPT, data("dom_check_sites.csv").replace("dom_check_sites", "no_such_file"),
@@ -346,3 +358,67 @@ class TestDomCheck:
         assert "| Passed | 40 (66.7%) |" in md, md
         md = report_text(run(SCRIPT, p, "--correct", "ok", "--check", "artefact", "--accept-values", "blur"))
         assert "Note: In 'artefact', 'none' (40 records) read as missing." in md, md
+
+    def test_tc_dom_chk_030_unknown_words_stop(self, tmp_path):
+        rows = [[i, "good" if i < 50 else "bad" if i < 58 else "unsure", "AF" if i % 2 else "SR", i % 2, "pass"] for i in range(60)]
+        p = write_table(tmp_path, "t.csv", ["id", "ok", "label", "score", "qc"], rows)
+        qc = ["--check", "qc", "--accept-values", "pass"]
+        for args in (["--correct", "ok"], ["--score", "score", "--label", "label", "--threshold", "0.5"]):
+            r = run(SCRIPT, p, *args, *qc)
+            assert r.returncode != 0 and "not a known yes or no word" in combined(r), combined(r)
+        md = report_text(run(SCRIPT, p, "--correct", "ok", "--correct-value", "good", *qc))
+        assert "| all | 60 | 10 |" in md and "Counted as wrong in 'ok': 'bad' (8 records), 'unsure' (2 records)." in md, md
+        md = report_text(run(SCRIPT, p, "--score", "score", "--label", "label", "--threshold", "0.5",
+                             "--positive", "AF", *qc))
+        assert "| all | 60 | 0 |" in md, md
+
+    def test_tc_dom_chk_031_blank_patient_stops(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["pid", "ok", "qc"], [["" if i < 9 else f"p{i}", 1, "pass"] for i in range(60)])
+        r = run(SCRIPT, p, "--correct", "ok", "--patient", "pid", "--check", "qc", "--accept-values", "pass")
+        assert r.returncode != 0
+        assert "column 'pid' has no patient identifier in 9 of 60 records" in combined(r)
+
+    def test_tc_dom_chk_032_text_in_numeric_check_stops(self, tmp_path):
+        comma = write_table(tmp_path, "c.csv", ["id", "conf", "ok"], [[i, f'"0,9{i % 10}"', 1] for i in range(50)])
+        word = write_table(tmp_path, "w.csv", ["id", "conf", "ok", "role"],
+                           [[i, "error" if i < 5 else 0.9, 1, "cal" if i < 25 else "test"] for i in range(50)])
+        for args, n, value in (([comma, "--cut", "0.5"], 50, "'0,90'"), ([word, "--cut", "0.5"], 5, "'error'"),
+                               ([word, "--cut-on", "role=cal", "--where", "role=test"], 5, "'error'")):
+            r = run(SCRIPT, args[0], "--correct", "ok", "--check", "conf", "--in-domain", "high", *args[1:])
+            assert r.returncode != 0
+            assert f"has text where a number is expected in {n} record(s): {value}" in combined(r), combined(r)
+        md = report_text(run(SCRIPT, word, "--correct", "ok", "--check", "conf", "--in-domain", "high",
+                             "--cut", "0.5", "--where", "role=test"))
+        assert "| Passed | 25 (100.0%) |" in md, md
+
+    def test_tc_dom_chk_033_cuts_table_counts_patients(self, tmp_path):
+        rows = [[f"p{p}", 1234.5678 + k, int(p >= 12)] for p in range(60) for k in range(5)]
+        p = write_table(tmp_path, "t.csv", ["pid", "dist", "ok"], rows)
+        md = report_text(run(SCRIPT, p, "--correct", "ok", "--patient", "pid", "--check", "dist",
+                             "--in-domain", "low", "--cut", "2000"))
+        assert "| passed | 300 | 60 | 20.0% | 0.304 |" in md, md      # 12 of 60 patients, exact (SciPy 0.3041)
+        assert "| 100% | 1238.5678 | 20.0% | 0.304 | 0% |" in md, md
+
+    def test_tc_dom_chk_034_reference_without_passed_cases(self, tmp_path):
+        rows = [[i, "A", 0.9, 1] for i in range(50)] + [[i, "B", 0.1, int(i >= 101)] for i in range(100, 300)]
+        rows += [[i, "C", 0.1, int(i % 2)] for i in range(300, 400)]
+        p = write_table(tmp_path, "t.csv", ["id", "site", "dist", "ok"], rows)
+        args = [p, "--correct", "ok", "--check", "dist", "--in-domain", "low", "--cut", "0.5",
+                "--reference", "site=A", "--dim", "site"]
+        md = report_text(run(SCRIPT, *args))
+        assert "**No case of site=A passes the check**" in md and "Silent failure was not tested" in md, md
+        assert "Silent failure \u2014" not in md, md
+        md = report_text(run(SCRIPT, *args, "--error-at-most", "0.1"))
+        assert "Silent failure \u2014 site = C" in md and "against a limit of 0.1" in md, md
+        assert "Silent failure \u2014 site = B" not in md, md
+
+    def test_tc_dom_chk_035_no_all_clear_without_test(self, tmp_path):
+        p = write_table(tmp_path, "t.csv", ["id", "site", "ok", "qc"],
+                        [[i, f"s{i // 5}" if i < 20 else "big", 1, "pass"] for i in range(60)])
+        args = [p, "--correct", "ok", "--check", "qc", "--accept-values", "pass"]
+        md = report_text(run(SCRIPT, *args))
+        assert "No silent failure" not in md and "Subgroups were not tested for silent failure" in md, md
+        md = report_text(run(SCRIPT, *args, "--dim", "site"))
+        assert "No silent failure" in md and "Not tested: 4 level(s) with fewer than 10 cases." in md, md
+        md = report_text(run(SCRIPT, *args, "--dim", "site", "--where", "site=s0,s1"))
+        assert "No silent failure" not in md and "every level has fewer than 10 cases" in md, md

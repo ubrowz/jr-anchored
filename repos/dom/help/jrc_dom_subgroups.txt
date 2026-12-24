@@ -36,7 +36,9 @@ Arguments:
                                 gives <50, 50 to <70, >=70
        --patient COL            patient column; give it whenever a patient
                                 can have several records
-       --positive VALUE         label value meaning positive (repeatable)
+       --positive VALUE         label value meaning positive (repeatable);
+                                needed when the labels are not plain yes/no
+                                words or 1/0
        --lower-is-positive      a lower score means positive
        --where COLUMN=V[,V]     keep only these rows, e.g. role=test
                                 Quote a value with a comma:

@@ -262,7 +262,7 @@ exact_x_min <- function(n, goal) {
 
 # Exact power: probability of proving the goal when the true rate is e.
 exact_power <- function(n, goal, e) {
-  n <- floor(n)
+  n <- jr_floor(n)                 # 100 * 0.29 is 28.999999999999996
   if (n < 1) return(0)
   xm <- exact_x_min(n, goal)
   if (is.na(xm)) 0 else pbinom(xm - 1, n, e, lower.tail = FALSE)
@@ -316,10 +316,10 @@ a_raw   <- arm_n()
 
 # Total enrolment at prevalence p that satisfies BOTH arms.
 total_n <- function(p) {
-  ceiling(max(a_raw["pos"] / p, a_raw["neg"] / (1 - p)))
+  jr_ceiling(max(a_raw["pos"] / p, a_raw["neg"] / (1 - p)))
 }
 
-enrolled <- function(n) ceiling(n / (1 - dropout))
+enrolled <- function(n) jr_ceiling(n / (1 - dropout))
 
 n_pos   <- ceiling(a_raw["pos"])
 n_neg   <- ceiling(a_raw["neg"])

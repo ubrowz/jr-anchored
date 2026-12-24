@@ -7,7 +7,7 @@
 #
 # Usage: jrc_corr_pearson <data.csv> [--xcol x] [--ycol y] [--conf 0.95]
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -50,7 +50,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -121,7 +121,7 @@ direction <- if (r >= 0) "positive" else "negative"
 
 sig_label <- if (p_val < 0.05) "significant at \u03b1 = 0.05" else "not significant at \u03b1 = 0.05"
 p_str <- if (p_val < 0.0001) formatC(p_val, format = "e", digits = 4) else sprintf("%.4f", p_val)
-conf_pct <- round(conf * 100)
+conf_pct <- jr_conf_pct(conf)
 
 # ---------------------------------------------------------------------------
 # Terminal output
@@ -129,11 +129,11 @@ conf_pct <- round(conf * 100)
 cat("\n")
 cat("=================================================================\n")
 cat("  Pearson Correlation Analysis\n")
-cat(sprintf("  File: %s   n = %d   Confidence: %d%%\n", basename(data_file), n, conf_pct))
+cat(sprintf("  File: %s   n = %d   Confidence: %s\n", basename(data_file), n, conf_pct))
 cat("=================================================================\n\n")
 
 cat(sprintf("  Pearson r:          %.4f   (df = %d)\n", r, df_val))
-cat(sprintf("  %d%% CI:             [%.4f, %.4f]   (Fisher z)\n", conf_pct, ci_lo, ci_hi))
+cat(sprintf("  %s CI:             [%.4f, %.4f]   (Fisher z)\n", conf_pct, ci_lo, ci_hi))
 cat(sprintf("  t-statistic:        %.4f\n", t_stat))
 cat(sprintf("  p-value:            %s   [%s]\n\n", p_str, sig_label))
 
@@ -177,7 +177,7 @@ cat(sprintf("\u2728 Saving plot to: %s\n\n", out_file))
 
 jr_save_titled_png(
   out_file,
-  sprintf("Pearson Correlation  |  File: %s  |  n=%d  r=%.4f  p=%s  %d%% CI",
+  sprintf("Pearson Correlation  |  File: %s  |  n=%d  r=%.4f  p=%s  %s CI",
           basename(data_file), n, r, p_str, conf_pct),
   list(p_plot),
   width = 2400,

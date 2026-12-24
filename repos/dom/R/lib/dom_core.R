@@ -14,10 +14,11 @@
 #     the number of independent patients when patients have several records.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 DOM_MISSING <- c("", "nan", "na", "n/a", "none", "null", "?", "-")
 DOM_POSITIVE_WORDS <- c("1", "true", "yes", "y", "pos", "positive")
+DOM_NEGATIVE_WORDS <- c("0", "false", "no", "n", "neg", "negative")
 DOM_DIMENSIONS <- c("device", "protocol", "operator", "population", "setting",
                     "reference", "user")
 DOM_DIMENSION_TEXT <- c(
@@ -179,6 +180,71 @@ dom_named_values <- function(specs) {
   stats::setNames(lapply(f, function(x) x$vals), vapply(f, function(x) x$col, ""))
 }
 
+# Which rows of df hold one of the values of every filter. A value that does not
+# occur in the column stops the run: it is a typing error or a missing part.
+dom_filter_rows <- function(df, specs, flag) {
+  keep <- rep(TRUE, nrow(df))
+  for (f in dom_parse_where(specs)) {
+    if (!(f$col %in% names(df))) dom_stop(sprintf("%s column '%s' is not in the table", flag, f$col))
+    absent <- setdiff(f$vals, df[[f$col]])
+    if (length(absent)) {
+      dom_stop(sprintf("%s: value %s does not occur in column '%s'; it has %s", flag,
+                       dom_list_values(absent), f$col, dom_list_values(df[[f$col]])))
+    }
+    keep <- keep & (df[[f$col]] %in% f$vals)
+  }
+  keep
+}
+
+# "'A', 'B' and 3 more"
+dom_list_values <- function(v, max = 8) {
+  v <- sort(unique(v[v != ""]), method = "radix")
+  txt <- paste(sprintf("'%s'", head(v, max)), collapse = ", ")
+  if (length(v) > max) sprintf("%s and %d more", txt, length(v) - max) else if (length(v)) txt else "no values"
+}
+
+# Yes/no column to TRUE/FALSE ("" gives FALSE; callers leave those rows out).
+# Without named values only known yes and no words are accepted: any other word
+# would silently count as "no". Named values must occur in the column.
+dom_is_yes <- function(v, named, col, flag) {
+  x <- dom_normalise(v)
+  if (length(named)) {
+    absent <- named[!(dom_normalise(named) %in% x)]
+    if (length(absent)) {
+      dom_stop(sprintf("%s %s does not occur in column '%s'; it has %s", flag, dom_list_values(absent), col, dom_list_values(v)))
+    }
+    return(x %in% dom_normalise(named))
+  }
+  odd <- v[x != "" & !(x %in% c(DOM_POSITIVE_WORDS, DOM_NEGATIVE_WORDS))]
+  if (length(odd)) {
+    dom_stop(sprintf("column '%s' has values that are not a known yes or no word: %s. Name the value(s) that mean yes with %s.",
+                     col, dom_list_values(odd), flag))
+  }
+  x %in% DOM_POSITIVE_WORDS
+}
+
+# With named values everything else counts as "no": say what that was, unless
+# it is only a plain no word.
+dom_other_note <- function(v, is_yes, col, as_what) {
+  rest <- table(v[!is_yes & v != ""])
+  if (!length(rest) || all(dom_normalise(names(rest)) %in% DOM_NEGATIVE_WORDS)) return(NULL)
+  rest <- rest[order(-as.integer(rest), names(rest), method = "radix")]
+  txt <- paste(sprintf("'%s' (%d records)", names(rest), as.integer(rest))[seq_len(min(8, length(rest)))], collapse = ", ")
+  sprintf("Counted as %s in '%s': %s%s.", as_what, col, txt,
+          if (length(rest) > 8) sprintf(" and %d more values", length(rest) - 8) else "")
+}
+
+# Patient identifiers of the rows in use. A blank one stops the run: counting
+# each such record as a separate patient makes the bounds too narrow.
+dom_patient_ids <- function(v, col, use = rep(TRUE, length(v))) {
+  blank <- sum(v[use] == "")
+  if (blank) {
+    dom_stop(sprintf("column '%s' has no patient identifier in %d of %d records. Fill them in, or leave these records out with a filter; they cannot be counted as separate patients.",
+                     col, blank, sum(use)))
+  }
+  v
+}
+
 # Read a predictions table into a data frame of cases with columns
 #   score (oriented), positive (logical), patient, plus every original column
 #   as attr "rows".
@@ -197,15 +263,12 @@ dom_read_predictions <- function(path, score, label, positive = NULL,
     }
   }
   filters <- dom_parse_where(where)
-  keep <- rep(TRUE, nrow(df))
-  for (f in filters) {
-    if (!(f$col %in% cols)) dom_stop(sprintf("--where column '%s' not in %s", f$col, path))
-    keep <- keep & (df[[f$col]] %in% f$vals)
-  }
+  keep <- dom_filter_rows(df, where, "--where")
+  is_pos <- dom_is_yes(df[[label]], positive, label, "--positive")
   row_index <- seq_len(nrow(df)) - 1L          # 0-based, as the prototype
   df <- df[keep, , drop = FALSE]
   row_index <- row_index[keep]
-  pos_values <- if (length(positive)) dom_normalise(positive) else DOM_POSITIVE_WORDS
+  is_pos <- is_pos[keep]
 
   s <- df[[score]]; y <- df[[label]]
   skipped <- c()
@@ -217,16 +280,16 @@ dom_read_predictions <- function(path, score, label, positive = NULL,
   ok <- !missing & !bad
   df <- df[ok, , drop = FALSE]
   if (nrow(df) == 0) dom_stop("no records left after reading and filtering")
-  num <- num[ok]; row_index <- row_index[ok]
-  pid <- if (!is.null(patient)) df[[patient]] else rep("", nrow(df))
-  pid[pid == ""] <- paste0("#row", row_index[pid == ""])
+  num <- num[ok]; row_index <- row_index[ok]; is_pos <- is_pos[ok]
+  pid <- if (!is.null(patient)) dom_patient_ids(df[[patient]], patient) else paste0("#row", row_index)
+  other <- if (length(positive)) dom_other_note(df[[label]], is_pos, label, "negative")
   cases <- data.frame(
     score = if (lower_is_positive) -num else num,
-    positive = dom_normalise(df[[label]]) %in% pos_values,
+    positive = is_pos,
     patient = pid, stringsAsFactors = FALSE)
   filt_txt <- vapply(filters, function(f)
     sprintf("%s in {%s}", f$col, dom_join_values(f$vals)), "")
-  list(notes = function(cols) dom_missing_notes(table_read, cols),
+  list(notes = function(cols) c(other, dom_missing_notes(table_read, cols)),
        cases = cases, rows = df, lower_is_positive = lower_is_positive,
        skipped = skipped, filters = filt_txt)
 }

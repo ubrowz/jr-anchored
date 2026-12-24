@@ -280,14 +280,14 @@ for (u in units) {
   bound_at_tmin <- ci_bound_at_t(t_min, u)
   if (direction == "low" && bound_at_tmin < spec_limit) {
     stop(sprintf(
-      "\u274c Lower one-sided %.0f%% confidence bound (%.4f) is already below the spec limit (%.4f)\n   at the first time point (t = %g)%s. Product does not meet spec at t=0.",
-      confidence * 100, bound_at_tmin, spec_limit, t_min, unit_tag(u)
+      "\u274c Lower one-sided %s confidence bound (%.4f) is already below the spec limit (%.4f)\n   at the first time point (t = %g)%s. Product does not meet spec at t=0.",
+      jr_conf_pct(confidence), bound_at_tmin, spec_limit, t_min, unit_tag(u)
     ))
   }
   if (direction == "high" && bound_at_tmin > spec_limit) {
     stop(sprintf(
-      "\u274c Upper one-sided %.0f%% confidence bound (%.4f) is already above the spec limit (%.4f)\n   at the first time point (t = %g)%s. Product does not meet spec at t=0.",
-      confidence * 100, bound_at_tmin, spec_limit, t_min, unit_tag(u)
+      "\u274c Upper one-sided %s confidence bound (%.4f) is already above the spec limit (%.4f)\n   at the first time point (t = %g)%s. Product does not meet spec at t=0.",
+      jr_conf_pct(confidence), bound_at_tmin, spec_limit, t_min, unit_tag(u)
     ))
   }
 }
@@ -316,8 +316,8 @@ shelf_life      <- if (crossing_exists) unit_sl[lim_idx] else NA_real_
 if (!crossing_exists) {
   shelf_life_label <- sprintf("> %.4g", t_search_max)
   cat(sprintf(
-    "\u26a0\ufe0f  The one-sided %.0f%% confidence bound does not cross the spec limit within %.4g\n   time units (20x observed range). Shelf life appears very long or the\n   slope is negligible.\n\n",
-    confidence * 100, t_search_max
+    "\u26a0\ufe0f  The one-sided %s confidence bound does not cross the spec limit within %.4g\n   time units (20x observed range). Shelf life appears very long or the\n   slope is negligible.\n\n",
+    jr_conf_pct(confidence), t_search_max
   ))
 } else {
   shelf_life_label <- jr_round_down(shelf_life)
@@ -354,7 +354,7 @@ p_slope     <- coef(sm)["time", "Pr(>|t|)"]
 # ---------------------------------------------------------------------------
 
 bound_label <- if (direction == "low") "Lower" else "Upper"
-ci_pct      <- sprintf("one-sided %.0f%%", confidence * 100)
+ci_pct      <- paste("one-sided", jr_conf_pct(confidence))
 
 cat("\n")
 cat("=================================================================\n")
@@ -578,7 +578,7 @@ save_linear_report <- function(csv_file, spec_limit, confidence, direction,
 
   dt_str    <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   report_id <- paste0("VR-SHELF-LIN-", format(Sys.time(), "%Y%m%d-%H%M%S"))
-  ci_pct    <- sprintf("one-sided %.0f%%", confidence * 100)
+  ci_pct    <- paste("one-sided", jr_conf_pct(confidence))
   bound_label <- if (direction == "low") "Lower" else "Upper"
 
   bf_row <- if (!is.na(bf$p_value)) {
@@ -732,7 +732,7 @@ save_linear_report <- function(csv_file, spec_limit, confidence, direction,
   } else "Not applicable (fewer than 2 groups)"
 
   bound_label_json <- if (direction == "low") "Lower" else "Upper"
-  ci_pct_json <- sprintf("one-sided %.0f%%", confidence * 100)
+  ci_pct_json <- paste("one-sided", jr_conf_pct(confidence))
   acceptance_json <- sprintf("%s %s CI bound must not cross spec limit %g within the observed time range (t_max = %g; direction: %s, ICH Q1E).",
                              bound_label_json, ci_pct_json, spec_limit, t_max, direction)
 

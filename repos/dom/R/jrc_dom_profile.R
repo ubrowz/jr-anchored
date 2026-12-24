@@ -63,7 +63,7 @@
 #   JR Anchored, Operating-domain guideline for AI in medical devices, stage 1.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -75,7 +75,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.1"
+SCRIPT_VERSION <- "1.2"
 SCRIPT <- "jrc_dom_profile"
 
 MAX_LEVELS <- 25
@@ -184,13 +184,17 @@ add <- function(cat, text) findings[[length(findings) + 1]] <<- list(cat = cat, 
 
 pid <- NULL
 if (!is.null(patient)) {
-  pid <- dom_normalise_number(rows[[patient]])
-  pid[pid == ""] <- paste0("row", which(pid == "") - 1L)
+  pid <- dom_normalise_number(dom_patient_ids(rows[[patient]], patient))
 }
 pos <- NULL
 if (!is.null(label)) {
   v <- rows[[label]]
   pos <- if (!is.null(positive_contains)) grepl(positive_contains, v, fixed = TRUE) else v %in% pos_set
+  absent <- setdiff(pos_set, v)
+  if (any(pos) && length(absent)) {        # none at all is reported as a finding
+    dom_stop(sprintf("the positive value %s does not occur in column '%s'; it has %s",
+                     dom_list_values(absent), label, dom_list_values(v)))
+  }
 }
 
 n_pat <- NULL; per_pat <- NULL; pos_pat_total <- NULL
@@ -424,7 +428,7 @@ if (!is.null(n_pos)) {
 if (!is.null(need)) {
   what <- if (need$kind == "at_least") "at least" else "at most"
   L <- c(L, "", sprintf("Claim checked: rate %s %s, one-sided %s confidence; expected true rate %s.",
-                        what, dom_g(need$limit), dom_pct(need$confidence), dom_g(need$expected)),
+                        what, dom_g(need$limit), jr_conf_pct(need$confidence), dom_g(need$expected)),
          sprintf("A subgroup needs at least %d positive patients to prove it at all, and %d for %s probability of success.",
                  need$floor, need$n_planned, dom_pct(need$power)),
          "",

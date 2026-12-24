@@ -40,7 +40,7 @@
 # folder (jrrun does not run scripts in the caller's folder).
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -52,7 +52,7 @@ source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "repos", "dom", "R", "lib", "dom_core.R"))
 
-SCRIPT_VERSION <- "1.1"
+SCRIPT_VERSION <- "1.2"
 SCRIPT <- "jrc_dom_dupcheck"
 
 # ---------------------------------------------------------------------------
@@ -166,6 +166,25 @@ content_keys <- function(paths) {
   key
 }
 
+# jrrun logs single input files. For a folder or a .lst list, log one line: the
+# number of files and the SHA-256 of the sorted lines "<md5>  <path>", with the
+# path relative to the folder.
+log_file_set <- function(path, files) {
+  project_id <- Sys.getenv("PROJECT_ID")
+  is_dir <- dir.exists(path)
+  if (!nzchar(project_id) || !(is_dir || grepl("\\.lst$", path, ignore.case = TRUE))) return(invisible(NULL))
+  root <- paste0(sub("/+$", "", path), "/")
+  rel <- if (is_dir) substring(files, nchar(root) + 1L) else files
+  tmp <- tempfile()
+  on.exit(unlink(tmp))
+  con <- file(tmp, open = "wb")
+  writeLines(enc2utf8(sort(paste0(unname(tools::md5sum(files)), "  ", rel), method = "radix")), con, useBytes = TRUE)
+  close(con)
+  cat(sprintf("%s\tjrrun_input\t%s (%d files)\t%s\n", format(Sys.time(), "%Y-%m-%dT%H:%M:%S"),
+              basename(path), length(files), jr_sha256_file(tmp)),
+      file = file.path(path.expand("~"), ".jrscript", project_id, "run.log"), append = TRUE)
+}
+
 no_id <- character(0)                         # tables with rows that have no identifier
 read_ids <- function(path, col) {
   df <- dom_read_table(path)
@@ -204,6 +223,8 @@ if (kind == "ids") {
   ref_files <- list_input_files(reference)
   test_files <- lapply(sets, function(st) list_input_files(st$path))
   keys <- content_keys(c(ref_files, unlist(test_files)))
+  log_file_set(reference, ref_files)
+  for (k in seq_along(sets)) log_file_set(sets[[k]]$path, test_files[[k]])
   ref_keys <- keys[seq_along(ref_files)]
   first_ref <- !duplicated(ref_keys)                 # setdefault: first reference file per content
   ref_map <- stats::setNames(ref_files[first_ref], ref_keys[first_ref])

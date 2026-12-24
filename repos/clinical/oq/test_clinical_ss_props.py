@@ -128,3 +128,8 @@ class TestClinicalSSProps:
         r = run_direct_rscript("repos/clinical/R/jrc_clinical_ss_props.R", *SUP)
         assert r.returncode != 0
         assert "RENV_PATHS_ROOT" in combined(r)
+
+    def test_tc_clin_props_012_dropout_whole_number(self):
+        """TC-CLIN-PROPS-012: n / (1 - dropout) is a whole number; floating point must not add a subject."""
+        r = run(SCRIPT, *NI, "--dropout", "0.33")
+        assert "ENROLL 300 + 300 = 600" in combined(r), combined(r)

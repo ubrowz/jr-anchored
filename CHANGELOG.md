@@ -32,6 +32,33 @@ SciPy.
   normal approximation and were up to 3 too low. They are now exact for the
   t-test, so **some sample sizes go up by 1 to 3**, and a few go down by 1.
 
+Review of v5.1.0 in a separate session. The first three can make a model look
+better proven than it is: **repeat AI Validation reports that they apply to.**
+
+- **`jrc_dom_threshold`, `jrc_dom_subgroups`, `jrc_dom_check`**: a label that was
+  not a known yes word (for example `AF`, or `unknown`) silently counted as
+  negative, or as wrong in `--correct`. Without `--positive` or `--correct-value`
+  such a label now stops the run; with it, the report lists what was counted as
+  negative or wrong.
+- **Blank patient identifiers** (`jrc_dom_*` with `--patient`) counted as separate
+  patients, so 10 patients could count as 40. They now stop the run.
+- **`jrc_dom_check`, table of stricter and looser cuts**: the upper bound counted
+  records instead of patients. The cut is now printed exactly.
+- `jrc_dom_check`: text in a numeric check column (for example a decimal comma)
+  counted as "refused" and now stops the run; a reference group in which no case
+  passes no longer counts as 0% error; "no silent failure" is only reported when
+  subgroups were tested. `jrc_dom_subgroups` likewise.
+- A `--where`, `--cut-on` or `--reference` value that does not occur in the table
+  now stops the run.
+- **Confidence levels** such as 97.5% were printed as 98% (99.9% as 100%) by
+  `jrc_dom_*`, `jrc_corr_pearson`, `jrc_corr_regression`,
+  `jrc_corr_passing_bablok`, `jrc_shelf_life_linear` and
+  `jrc_shelf_life_extrapolate`. The calculations were correct.
+- `jrc_clinical_dx_ss --exact`: the printed power could be 0 instead of 1. For some
+  dropout rates the clinical sample size scripts added one subject too many.
+- The run log missed the SHA-256 of files in a folder with a space in its name,
+  and of folders compared by `jrc_dom_dupcheck`.
+
 Round trip, found by feeding printed values into the next script.
 
 - **`jrc_rdt_verify` help**: the example for a test that runs longer than the
@@ -72,7 +99,7 @@ of damaged copies.
   skipped with a message.
 - `jrc_doe_analyse` reads a results file that was saved by Excel.
 
-Review of the AI Validation module (`jrc_dom_*`, now v1.1).
+Review of the AI Validation module (`jrc_dom_*`, now v1.2).
 
 - **Reports on part of a table**: a character that is not UTF-8, a stray double
   quote or a trailing delimiter made the scripts read part of the rows, or
@@ -115,8 +142,8 @@ Review of the AI Validation module (`jrc_dom_*`, now v1.1).
 
 - `docs/RELEASE_QUALITY.md`: five checks before every release, enforced by
   `tools/owner_prepare_release.py`.
-- OQ tests: 977 → 1137. New are 60 tests with damaged files, 61 with known answers,
-  14 round trip tests and 25 for the AI Validation module.
+- OQ tests: 977 → 1161. New are 60 tests with damaged files, 61 with known answers,
+  14 round trip tests, 25 for the AI Validation module and 24 for the review.
 
 ---
 
