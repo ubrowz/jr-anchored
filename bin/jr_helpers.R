@@ -306,5 +306,154 @@ jr_save_titled_png <- function(out_file, title, plots, nrow = 1, ncol = 1,
   invisible(out_file)
 }
 
+# --- Strict reading of data files (v5.1.2)
+# read.csv() joins rows between two stray quotes, pads short rows and only
+# warns, so a script could report on part of a file. All scripts read data
+# files through jr_read_csv(), which reads the whole file or stops and names
+# the line.
+jr_table_stop <- function(msg) stop(msg, call. = FALSE)
+
+# Check every line for UTF-8, quoting and number of fields. Blank lines are
+# skipped. Returns the number of data records.
+jr_check_table <- function(path, lines, sep, header_hint = "") {
+  bad <- which(!validUTF8(lines))
+  if (length(bad)) {
+    jr_table_stop(sprintf("%s: line %d has a character that is not UTF-8. Save the file as 'CSV UTF-8' and run again.",
+                     path, bad[1]))
+  }
+  at <- which(!grepl("^ *$", lines, useBytes = TRUE))       # blank lines are skipped
+  rec <- lines[at]
+  # One field: "quoted, with "" for a quote", or text without quotes. ws: space
+  # around a quoted field.
+  q <- if (sep == "\t") "\\t" else paste0("[", sep, "]")
+  not_q <- if (sep == "\t") "[^\"\\t]*+" else paste0("[^\"", sep, "]*+")
+  body <- "\"[^\"]*+(?:\"\"[^\"]*+)*+"
+  field <- paste0("(?: *+", body, "\" *+|", not_q, ")")
+  whole <- paste0("^(?:", field, q, ")*+", field, "$")
+  open <- paste0("^(?:", field, q, ")*+ *+", body, "$")     # ends inside a quoted field
+  is_whole <- function(x) grepl(whole, x, perl = TRUE, useBytes = TRUE)
+  ok <- is_whole(rec)
+  drop <- rep(FALSE, length(rec))
+  k <- 1L
+  while (!is.na(k) && k <= length(rec)) {
+    if (ok[k] || drop[k]) {
+      nxt <- which(!ok & !drop)
+      k <- nxt[nxt > k][1]
+      next
+    }
+    # a quoted field may contain line breaks: add lines until it closes
+    r <- rec[k]; m <- k
+    while (!is_whole(r) && m < length(rec) && grepl(open, r, perl = TRUE, useBytes = TRUE)) {
+      m <- m + 1L
+      r <- paste(r, rec[m], sep = "\n")
+    }
+    if (!is_whole(r)) {
+      jr_table_stop(sprintf("%s: line %d has a stray or unclosed double quote. Remove it, or write the value as \"...\" with every quote inside it doubled.",
+                       path, at[k]))
+    }
+    rec[k] <- r; ok[k] <- TRUE
+    if (m > k) drop[(k + 1L):m] <- TRUE
+  }
+  rec <- rec[!drop]; at <- at[!drop]
+  bare <- gsub(paste0(body, "\""), "", rec, perl = TRUE, useBytes = TRUE)
+  n_fields <- nchar(gsub(paste0("[^", if (sep == "\t") "\t" else sep, "]"), "", bare, useBytes = TRUE),
+                    type = "bytes") + 1L
+  off <- which(n_fields != n_fields[1])
+  if (length(off)) {
+    jr_table_stop(sprintf("%s: line %d has %d fields, but the header has %d (%d such lines). Check for a trailing or missing delimiter.%s",
+                          path, at[off[1]], n_fields[off[1]], n_fields[1], length(off), header_hint))
+  }
+  length(rec) - 1L
+}
+
+# Drop-in for read.csv(path): same column names, types and missing values ("NA"
+# and, in number columns, empty cells).
+#   row_names  TRUE: the first column holds the row names (id,value files)
+#   comment    TRUE: lines that start with # are not data
+jr_read_csv <- function(path, row_names = FALSE, comment = FALSE) {
+  name <- basename(path)
+  if (!file.exists(path) || dir.exists(path)) jr_table_stop(paste("File not found:", path))
+  if (any(readBin(path, "raw", n = file.size(path)) == as.raw(0))) {
+    jr_table_stop(sprintf("%s: not a plain text file (it may be UTF-16 or a spreadsheet). Save it as 'CSV UTF-8' and run again.", name))
+  }
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  if (length(lines) > 0 && validUTF8(lines[1])) lines[1] <- sub("^\ufeff", "", lines[1])
+  if (comment) lines[grepl("^#", lines, useBytes = TRUE)] <- ""
+  filled <- lines[!grepl("^ *$", lines, useBytes = TRUE)]
+  if (length(filled) == 0) jr_table_stop(sprintf("%s: the file has no data.", name))
+  other <- if (grepl(",", filled[1], fixed = TRUE, useBytes = TRUE)) "" else
+    if (grepl(";", filled[1], fixed = TRUE, useBytes = TRUE)) "semicolons" else
+    if (grepl("\t", filled[1], fixed = TRUE, useBytes = TRUE)) "tabs" else ""
+  if (nzchar(other)) {
+    jr_table_stop(sprintf("%s: the columns are separated by %s. Save the file with commas between the columns and a point as decimal sign.", name, other))
+  }
+  n_records <- jr_check_table(name, lines, ",")
+  cannot <- function(e) jr_table_stop(sprintf("%s: %s", name, conditionMessage(e)))
+  df <- tryCatch(
+    utils::read.table(text = lines, header = TRUE, sep = ",", quote = "\"", dec = ".",
+                      fill = FALSE, comment.char = "", colClasses = "character",
+                      stringsAsFactors = FALSE, encoding = "UTF-8"),
+    error = cannot, warning = cannot)
+  if (nrow(df) != n_records) {
+    jr_table_stop(sprintf("%s: read %d of %d records; the file is not a regular table.", name, nrow(df), n_records))
+  }
+  if (row_names) {
+    id  <- df[[1]]
+    dup <- unique(id[duplicated(id)])
+    if (length(dup) > 0) {
+      jr_table_stop(sprintf("%s: duplicate values in the first column (row names): %s", name,
+                            paste(utils::head(dup, 5), collapse = ", ")))
+    }
+    df <- df[-1]
+    if (!anyNA(id)) row.names(df) <- id
+  }
+  df[] <- lapply(df, utils::type.convert, na.strings = "NA", as.is = TRUE)
+  df
+}
+
+# --- Missing values and number columns (v5.1.2)
+# One rule for all scripts: an empty cell, NA or n/a is a missing value; any
+# other text in a number column stops the run.
+JR_MISSING_WORDS <- c("", "na", "n/a", "#n/a", "n.a.", "nan", "null")
+
+jr_is_missing <- function(x) {
+  is.na(x) | tolower(trimws(as.character(x))) %in% JR_MISSING_WORDS
+}
+
+# The values of a number column; missing values become NA.
+jr_number_column <- function(x, name) {
+  if (is.numeric(x)) return(as.numeric(x))
+  v   <- suppressWarnings(as.numeric(x))
+  bad <- which(is.na(v) & !jr_is_missing(x))
+  if (length(bad) > 0) {
+    jr_table_stop(sprintf(
+      "❌ Column '%s' must hold numbers. Not a number: '%s' in data row %d (%d such value(s)). Leave a cell empty, or write n/a, for a missing value.",
+      name, as.character(x)[bad[1]], bad[1], length(bad)))
+  }
+  v
+}
+
+# A model covariate without missing values: numbers stay numbers, text becomes
+# a category. A mix of both stops: one text value would otherwise turn every
+# number in the column into its own category.
+jr_covariate_column <- function(x, name) {
+  v <- suppressWarnings(as.numeric(x))
+  if (!anyNA(v)) return(v)
+  if (!all(is.na(v))) {
+    jr_table_stop(sprintf(
+      "❌ Column '%s' mixes numbers and text: '%s' is not a number (%d such value(s)). Correct it, leave the cell empty if the value is missing, or write every value as text if these are categories (for example 'stage 2').",
+      name, as.character(x)[which(is.na(v))[1]], sum(is.na(v))))
+  }
+  factor(trimws(as.character(x)))
+}
+
+# Whole numbers as integer; anything else, also 0.9, becomes NA (as.integer()
+# would silently cut 0.9 to 0).
+jr_as_whole <- function(x) {
+  v <- suppressWarnings(as.numeric(x))
+  v[!is.na(v) & (v != round(v) | abs(v) > .Machine$integer.max)] <- NA
+  as.integer(v)
+}
+
 # --- Statistical building blocks shared between scripts
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_stats_helpers.R"))

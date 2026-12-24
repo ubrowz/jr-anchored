@@ -44,7 +44,7 @@
 # Needs ggplot2 (for the plot only; all statistics are base R).
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -55,7 +55,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -149,7 +149,7 @@ if (!is.null(tests) && length(tests) != 2) {
 if (!file.exists(csv_file)) stop(paste("❌ File not found:", csv_file))
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("❌ Could not read CSV:", e$message))
 )
 names(dat) <- tolower(trimws(names(dat)))
@@ -180,10 +180,10 @@ col_a <- tests[1]; col_b <- tests[2]
 
 dat$id        <- as.character(trimws(dat$id))
 dat$reference <- tolower(as.character(trimws(dat$reference)))
-score_a <- suppressWarnings(as.numeric(dat[[col_a]]))
-score_b <- suppressWarnings(as.numeric(dat[[col_b]]))
+score_a <- jr_number_column(dat[[col_a]], col_a)
+score_b <- jr_number_column(dat[[col_b]], col_b)
 
-is_blank <- function(x) is.na(x) | x == "" | x == "na"
+is_blank <- jr_is_missing
 keep <- !(is_blank(dat$id) | is_blank(dat$reference) |
           is.na(score_a) | is.na(score_b))
 n_dropped <- sum(!keep)

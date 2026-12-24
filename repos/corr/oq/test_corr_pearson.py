@@ -254,7 +254,7 @@ class TestCorrPearsonExcludedRows:
         TC-CORR-P-015:
         Code review 2026-10, X-06: incomplete pairs were dropped without a
         trace. corr_partial_missing.csv is corr_linear.csv (n = 10) with the y
-        of row 3 empty and the x of row 8 = "abc"; the script must name both
+        of row 3 empty and the x of row 8 = "n/a"; the script must name both
         excluded rows and analyse the remaining 8 pairs.
         """
         r = run("jrc_corr_pearson.R", data("corr_partial_missing.csv"))

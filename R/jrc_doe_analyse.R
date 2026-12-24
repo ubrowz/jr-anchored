@@ -23,7 +23,7 @@
 # Needs the <ggplot2> library.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -34,7 +34,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -100,7 +100,11 @@ if (!dir.exists(output_folder)) {
 # ---------------------------------------------------------------------------
 
 # Read the first line to extract metadata
-first_line <- readLines(results_file, n = 1)
+first_line <- readLines(results_file, n = 1, warn = FALSE, encoding = "UTF-8")
+# A spreadsheet program adds a byte-order mark and one comma per empty cell.
+if (length(first_line) == 1 && validUTF8(first_line)) {
+  first_line <- sub(",+$", "", sub("^\ufeff", "", first_line))
+}
 
 # Parse design_type and response_name from comment
 design_type   <- NA_character_
@@ -140,7 +144,7 @@ if (!design_type %in% valid_types) {
 
 # Read the CSV data
 doe_data <- tryCatch(
-  read.csv(results_file, comment.char = "#", stringsAsFactors = FALSE),
+  jr_read_csv(results_file, comment = TRUE),
   error = function(e) stop(paste("\u274c Failed to read results CSV:", e$message))
 )
 

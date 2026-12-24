@@ -36,7 +36,7 @@
 # regression lines.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Argument validation
@@ -65,7 +65,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -81,7 +81,7 @@ if (!file.exists(csv_file)) {
 }
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("\u274c Could not read CSV:", e$message))
 )
 

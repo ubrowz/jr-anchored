@@ -41,7 +41,7 @@
 #   Data. Wiley.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -52,7 +52,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(survival)  # survreg() for censored MLE — included with base R
@@ -90,7 +90,7 @@ if (!file.exists(file_path)) {
 # ---------------------------------------------------------------------------
 
 mydata <- tryCatch(
-  read.table(file_path, header = TRUE, sep = ",", dec = ".", row.names = 1),
+  jr_read_csv(file_path, row_names = TRUE),
   error = function(e) stop(paste("Failed to read CSV file:", e$message))
 )
 
@@ -108,8 +108,8 @@ for (col in c(time_col, stat_col)) {
   }
 }
 
-times_raw  <- mydata[[time_col]]
-status_raw <- mydata[[stat_col]]
+times_raw  <- jr_number_column(mydata[[time_col]], time_col)
+status_raw <- jr_number_column(mydata[[stat_col]], stat_col)
 
 # Pairwise clean
 valid <- is.finite(times_raw) & is.finite(status_raw)

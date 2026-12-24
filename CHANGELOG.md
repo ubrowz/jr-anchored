@@ -10,6 +10,49 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+Damaged data files, found by running every script that reads a file on ten kinds
+of damaged copies.
+
+- **Results on part of the data**: two stray double quotes in a file (for
+  example `5" tube` in two rows) made most scripts join all rows between them
+  into one, often without a message. `jrc_rdt_verify` could turn PASS into FAIL
+  this way. All scripts now read the whole file or stop and name the line. The
+  same holds for short rows and characters that are not UTF-8.
+- **Text in a covariate** (`jrc_clinical_ancova`, `jrc_clinical_logistic`,
+  `jrc_clinical_coxph`): one `n/a` turned a number column into categories and
+  gave meaningless estimates. `n/a` is now a missing value; a mix of numbers and
+  other text stops the run.
+- `n/a` in a group or outcome column of the clinical scripts was counted as an
+  extra category; it is now a missing value and the dropped rows are reported.
+- **Fractions in a whole-number column** (`jrc_as_evaluate`, `jrc_rdt_verify`,
+  `jrc_spc_p`, `jrc_msa_attribute`, `jrc_msa_nested_grr`): 0.9 was cut to 0. It
+  is now refused.
+- `jrc_curve_properties`, `jrc_convert_csv`: a decimal comma that shifts the
+  columns stops the run. Files saved by Excel as "CSV UTF-8" are read correctly,
+  also by `jrc_convert_txt`, which lost the first value. `nan` and `inf` are
+  skipped with a message.
+- `jrc_doe_analyse` reads a results file that was saved by Excel.
+
+### Changed
+
+- **Some files that were accepted are now refused.** An empty cell, `NA` or
+  `n/a` is a missing value; other text in a number column (for example `<0.5` or
+  `abc`) stops the run. Before, some scripts left such rows out with a message.
+- The capability, normality, outlier, descriptive and sample size scripts for
+  measured data accept `n/a` as a missing value; before, it stopped the run.
+
+### Added
+
+- `docs/RELEASE_QUALITY.md`: five checks before every release, enforced by
+  `tools/owner_prepare_release.py`.
+- 60 OQ tests with damaged files, at least one for every script changed here.
+
+---
+
 ## [5.1.1] — 2026-12-24
 
 ### Fixed

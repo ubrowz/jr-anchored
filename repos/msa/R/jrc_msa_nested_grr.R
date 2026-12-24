@@ -21,7 +21,7 @@
 #   --tolerance <value>  Optional. Process tolerance (USL - LSL).
 #                        When supplied, %GRR vs tolerance is also reported.
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -68,7 +68,7 @@ suppressWarnings(suppressPackageStartupMessages({
 if (!file.exists(csv_file)) stop(paste("\u274c File not found:", csv_file))
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("\u274c Could not read CSV:", e$message))
 )
 names(dat) <- tolower(trimws(names(dat)))
@@ -82,7 +82,7 @@ if (length(missing_cols) > 0) {
 
 dat$operator  <- as.character(dat$operator)
 dat$part      <- as.character(dat$part)
-dat$replicate <- as.integer(dat$replicate)
+dat$replicate <- jr_as_whole(dat$replicate)
 dat$value     <- suppressWarnings(as.numeric(dat$value))
 
 if (any(is.na(dat$value)))     stop("\u274c Non-numeric values in 'value' column.")

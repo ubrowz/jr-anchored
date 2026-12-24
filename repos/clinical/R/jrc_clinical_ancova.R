@@ -33,7 +33,7 @@
 # docs/TROUBLESHOOTING.md entry 15.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -44,7 +44,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(emmeans)
@@ -105,7 +105,7 @@ if (conf <= 0 || conf >= 1) stop("❌ --conf must be strictly between 0 and 1 (e
 if (!file.exists(csv_file)) stop(paste("❌ File not found:", csv_file))
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("❌ Could not read CSV:", e$message))
 )
 names(dat) <- tolower(trimws(names(dat)))
@@ -119,9 +119,9 @@ if (length(missing_cols) > 0) {
 
 dat$id    <- as.character(trimws(dat$id))
 dat$group <- as.character(trimws(dat$group))
-dat$value <- suppressWarnings(as.numeric(dat$value))
+dat$value <- jr_number_column(dat$value, "value")
 
-is_blank <- function(x) is.na(x) | x == "" | tolower(as.character(x)) == "na"
+is_blank <- jr_is_missing
 keep <- !(is_blank(dat$id) | is_blank(dat$group) | is.na(dat$value))
 for (cv in covariates) keep <- keep & !is_blank(dat[[cv]])
 n_dropped <- sum(!keep)
@@ -140,14 +140,9 @@ if (nlevels(dat$group) < 2) stop("❌ 'group' must have at least two levels.")
 
 # Coerce covariates: numeric stays numeric, else factor.
 for (cv in covariates) {
-  num <- suppressWarnings(as.numeric(dat[[cv]]))
-  if (all(!is.na(num))) {
-    dat[[cv]] <- num
-  } else {
-    dat[[cv]] <- factor(trimws(as.character(dat[[cv]])))
-    if (nlevels(dat[[cv]]) < 2) {
-      stop(paste0("❌ Covariate '", cv, "' has only one distinct value."))
-    }
+  dat[[cv]] <- jr_covariate_column(dat[[cv]], cv)
+  if (is.factor(dat[[cv]]) && nlevels(dat[[cv]]) < 2) {
+    stop(paste0("❌ Covariate '", cv, "' has only one distinct value."))
   }
 }
 

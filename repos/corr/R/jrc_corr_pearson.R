@@ -7,7 +7,7 @@
 #
 # Usage: jrc_corr_pearson <data.csv> [--xcol x] [--ycol y] [--conf 0.95]
 #
-# Version: 1.0
+# Version: 1.1
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -50,7 +50,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -65,7 +65,7 @@ if (!file.exists(data_file)) {
 }
 
 df <- tryCatch(
-  read.csv(data_file, stringsAsFactors = FALSE),
+  jr_read_csv(data_file),
   error = function(e) stop(paste("\u274c Could not read CSV file:", e$message))
 )
 
@@ -76,8 +76,8 @@ if (!ycol %in% names(df)) {
   stop(paste("\u274c Column not found in CSV:", ycol))
 }
 
-x_raw <- suppressWarnings(as.numeric(df[[xcol]]))
-y_raw <- suppressWarnings(as.numeric(df[[ycol]]))
+x_raw <- jr_number_column(df[[xcol]], xcol)
+y_raw <- jr_number_column(df[[ycol]], ycol)
 
 if (all(is.na(x_raw))) {
   stop(paste("\u274c Column", xcol, "is not numeric."))

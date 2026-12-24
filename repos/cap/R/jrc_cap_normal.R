@@ -14,7 +14,7 @@
 #
 # <lsl> and <usl> may each be "-" to omit one-sided. At least one must be a number.
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -266,7 +266,7 @@ if (!file.exists(data_file)) {
 }
 
 df <- tryCatch(
-  read.csv(data_file, stringsAsFactors = FALSE),
+  jr_read_csv(data_file),
   error = function(e) stop(paste("❌ Could not read CSV file:", e$message))
 )
 
@@ -274,7 +274,7 @@ if (!col_name %in% names(df)) {
   stop(paste("❌ Column not found in CSV:", col_name))
 }
 
-x_raw <- suppressWarnings(as.numeric(df[[col_name]]))
+x_raw <- jr_number_column(df[[col_name]], col_name)
 if (all(is.na(x_raw))) stop(paste("❌ Column", col_name, "is not numeric."))
 
 x <- x_raw[!is.na(x_raw)]

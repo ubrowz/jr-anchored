@@ -42,7 +42,7 @@
 #   comparison studies. Statistical Methods in Medical Research, 8(2), 135-160.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -53,7 +53,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -92,7 +92,7 @@ for (f in c(file1, file2)) {
 
 load_col <- function(file_path, col, input_col) {
   dat <- tryCatch(
-    read.table(file_path, header = TRUE, sep = ",", dec = ".", row.names = 1),
+    jr_read_csv(file_path, row_names = TRUE),
     error = function(e) stop(paste("Failed to read CSV file:", e$message))
   )
   if (ncol(dat) < 1) {
@@ -102,7 +102,7 @@ load_col <- function(file_path, col, input_col) {
     stop(paste0("Column '", input_col, "' not found in '", file_path, "'. ",
                 "Available: ", paste(names(dat), collapse = ", ")))
   }
-  dat[[col]]
+  jr_number_column(dat[[col]], col)
 }
 
 x1_raw <- load_col(file1, col1, input_col1)

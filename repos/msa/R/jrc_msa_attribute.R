@@ -30,7 +30,7 @@
 # 0.40 - 0.75 MARGINAL, < 0.40 poor (UNACCEPTABLE). Kappa is undefined (N/A)
 # when all ratings fall in one category.
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -64,7 +64,7 @@ suppressWarnings(suppressPackageStartupMessages({
 if (!file.exists(csv_file)) stop(paste("\u274c File not found:", csv_file))
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("\u274c Could not read CSV:", e$message))
 )
 names(dat) <- tolower(trimws(names(dat)))
@@ -78,7 +78,7 @@ if (length(missing_cols) > 0) {
 
 dat$part      <- as.character(dat$part)
 dat$appraiser <- as.character(dat$appraiser)
-dat$trial     <- suppressWarnings(as.integer(dat$trial))
+dat$trial     <- jr_as_whole(dat$trial)
 if (any(is.na(dat$trial))) {
   stop("\u274c The 'trial' column must contain integer trial numbers (no blanks).")
 }

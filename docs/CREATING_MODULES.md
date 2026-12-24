@@ -268,6 +268,14 @@ class TestCapabilityCpk:
         assert "RENV_PATHS_ROOT" in (result.stdout + result.stderr)
 ```
 
+### Reading data files
+
+R scripts read data files with `jr_read_csv()` and number columns with
+`jr_number_column()` (both in `bin/jr_helpers.R`), never with `read.csv()`:
+these read the whole file or stop and name the line. Add a test with
+`check_damaged_files()` from `oq/shared/damaged_files.py`; see
+`repos/spc/oq/test_spc_damaged_files.py` for an example.
+
 ### Minimum test set for each script
 
 Every script should have at minimum:

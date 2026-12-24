@@ -27,7 +27,7 @@
 # wilcox.test, lm/anova, shapiro.test. No external packages.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -38,7 +38,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Argument parsing
@@ -91,7 +91,7 @@ if (conf <= 0 || conf >= 1) stop("❌ --conf must be strictly between 0 and 1 (e
 if (!file.exists(csv_file)) stop(paste("❌ File not found:", csv_file))
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("❌ Could not read CSV:", e$message))
 )
 names(dat) <- tolower(trimws(names(dat)))
@@ -104,9 +104,9 @@ if (length(missing_cols) > 0) {
 
 dat$id    <- as.character(trimws(dat$id))
 dat$group <- as.character(trimws(dat$group))
-dat$value <- suppressWarnings(as.numeric(dat$value))
+dat$value <- jr_number_column(dat$value, "value")
 
-is_blank <- function(x) is.na(x) | x == "" | tolower(x) == "na"
+is_blank <- jr_is_missing
 keep <- !(is_blank(dat$id) | is_blank(dat$group) | is.na(dat$value))
 n_dropped <- sum(!keep)
 dat <- dat[keep, , drop = FALSE]

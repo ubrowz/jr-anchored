@@ -41,7 +41,7 @@
 # docs/TROUBLESHOOTING.md entry 15.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -52,7 +52,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(survival)
@@ -138,7 +138,7 @@ if (!(ties %in% c("efron", "breslow"))) stop("❌ --ties must be 'efron' or 'bre
 if (!file.exists(csv_file)) stop(paste("❌ File not found:", csv_file))
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("❌ Could not read CSV:", e$message))
 )
 names(dat) <- tolower(trimws(names(dat)))
@@ -151,10 +151,10 @@ if (length(missing_cols) > 0) {
 }
 
 dat$id    <- as.character(trimws(dat$id))
-dat$time  <- suppressWarnings(as.numeric(dat$time))
+dat$time  <- jr_number_column(dat$time, "time")
 dat$event <- tolower(as.character(trimws(dat$event)))
 
-is_blank <- function(x) is.na(x) | x == "" | tolower(x) == "na"
+is_blank <- jr_is_missing
 keep <- !(is_blank(dat$id) | is.na(dat$time) | is_blank(dat$event))
 for (cv in covariates) keep <- keep & !is_blank(as.character(dat[[cv]]))
 n_dropped <- sum(!keep)
@@ -200,16 +200,10 @@ if (sum(dat$event01) < 2) {
 
 # Coerce each covariate: numeric stays numeric; anything else becomes a factor.
 for (cv in covariates) {
-  col <- dat[[cv]]
-  num <- suppressWarnings(as.numeric(col))
-  if (all(!is.na(num))) {
-    dat[[cv]] <- num
-  } else {
-    dat[[cv]] <- factor(trimws(as.character(col)))
-    if (nlevels(dat[[cv]]) < 2) {
-      stop(paste0("❌ Covariate '", cv, "' has only one distinct value; ",
-                  "it carries no information."))
-    }
+  dat[[cv]] <- jr_covariate_column(dat[[cv]], cv)
+  if (is.factor(dat[[cv]]) && nlevels(dat[[cv]]) < 2) {
+    stop(paste0("❌ Covariate '", cv, "' has only one distinct value; ",
+                "it carries no information."))
   }
 }
 

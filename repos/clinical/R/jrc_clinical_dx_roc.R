@@ -75,7 +75,7 @@
 # because it is directly reportable and cannot fall outside the measured range.
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -86,7 +86,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -182,7 +182,7 @@ if (!(ci_method %in% c("delong", "logit"))) {
 if (!file.exists(csv_file)) stop(paste("❌ File not found:", csv_file))
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("❌ Could not read CSV:", e$message))
 )
 names(dat) <- tolower(trimws(names(dat)))
@@ -196,9 +196,9 @@ if (length(missing_cols) > 0) {
 
 dat$id        <- as.character(trimws(dat$id))
 dat$reference <- tolower(as.character(trimws(dat$reference)))
-dat$score     <- suppressWarnings(as.numeric(dat$score))
+dat$score     <- jr_number_column(dat$score, "score")
 
-is_blank  <- function(x) is.na(x) | x == "" | x == "na"
+is_blank <- jr_is_missing
 keep      <- !(is_blank(dat$id) | is_blank(dat$reference) | is.na(dat$score))
 n_dropped <- sum(!keep)
 dat       <- dat[keep, , drop = FALSE]

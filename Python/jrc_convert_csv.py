@@ -34,7 +34,7 @@ Examples:
   jrc_convert_csv data.csv ForceN 5 comma
 
 Author: Joep Rous
-Version: 1.0
+Version: 1.1
 """
 
 import sys
@@ -47,6 +47,7 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
 import os
 import csv
 import io
+import math
 
 # Validated environment: refuse to run outside jrrun / its wrapper, then load
 # the shared helpers (bin/jr_helpers.py).
@@ -55,7 +56,7 @@ if not os.environ.get("VENV_PATH") or not os.environ.get("JR_PROJECT_ROOT"):
              "Run this script via jrrun or its wrapper.")
 sys.path.insert(0, os.path.join(os.environ["JR_PROJECT_ROOT"], "bin"))
 
-SCRIPT_VERSION = "1.0"   # single source for banner and help
+SCRIPT_VERSION = "1.1"   # single source for banner and help
 from jr_helpers import jr_log_output_hashes, jr_out_dir
 
 
@@ -125,7 +126,7 @@ def main():
     # Read file
     # -----------------------------------------------------------------------
 
-    with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+    with open(file_path, "r", encoding="utf-8-sig", errors="replace") as f:
         all_lines = f.readlines()
 
     if skip_lines >= len(all_lines):
@@ -196,6 +197,7 @@ def main():
     values  = []
     skipped = []
     row_id  = 1
+    n_cols  = len(header_row) if header_row else None   # fields a data row may have
 
     for line_no_rel, line in enumerate(data_lines[start_index:], start=1):
         abs_line_no = skip_lines + start_index + line_no_rel
@@ -212,10 +214,27 @@ def main():
         raw_val = fields[col_index].replace(",", ".")   # handle European decimal comma
         try:
             val = float(raw_val)
-            values.append((row_id, val))
-            row_id += 1
+            if not math.isfinite(val):
+                raise ValueError
         except ValueError:
             skipped.append((abs_line_no, f"non-numeric: '{raw_val[:30]}'"))
+            continue
+
+        # More fields than the header (or the first data row): a decimal comma
+        # or a comma inside a text has shifted the columns, so the value may
+        # come from another column.
+        while fields and not fields[-1]:
+            fields.pop()
+        if n_cols is None:
+            n_cols = len(fields)
+        if delimiter != " " and len(fields) > n_cols:
+            print(f"❌ Line {abs_line_no} has {len(fields)} fields, but "
+                  f"{n_cols} were expected. A comma inside a number or a text "
+                  "shifts the columns. Correct the file and run again.",
+                  file=sys.stderr)
+            sys.exit(1)
+        values.append((row_id, val))
+        row_id += 1
 
     if skipped:
         print(f"⚠️  {len(skipped)} row(s) skipped:")

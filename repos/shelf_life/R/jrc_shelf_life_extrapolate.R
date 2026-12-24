@@ -24,7 +24,7 @@
 # Both thresholds are documented in the help file as design decisions.
 #
 # Author: Joep Rous
-# Version: 1.3
+# Version: 1.4
 
 # ---------------------------------------------------------------------------
 # Argument validation
@@ -65,7 +65,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.4"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Report function (requires JR Anchored Validation Pack)
@@ -265,7 +265,7 @@ save_extrapolate_report <- function(model_file, source_f, run_ts,
 # ---------------------------------------------------------------------------
 
 model_df <- tryCatch(
-  read.csv(model_file, stringsAsFactors = FALSE),
+  jr_read_csv(model_file),
   error = function(e) stop(paste("\u274c Could not read model file:", e$message))
 )
 

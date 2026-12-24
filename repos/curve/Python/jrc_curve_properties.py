@@ -7,7 +7,7 @@ Usage: jrrun jrc_curve_properties.py path/to/config.cfg
        jrrun jrc_curve_properties.py --help
 
 Author: Joep Rous
-Version: 1.1
+Version: 1.2
 """
 
 import sys
@@ -28,7 +28,7 @@ if not os.environ.get("VENV_PATH") or not os.environ.get("JR_PROJECT_ROOT"):
              "Run this script via jrrun or its wrapper.")
 sys.path.insert(0, os.path.join(os.environ["JR_PROJECT_ROOT"], "bin"))
 
-SCRIPT_VERSION = "1.1"   # single source for banner and help
+SCRIPT_VERSION = "1.2"   # single source for banner and help
 from jr_helpers import jr_log_output_hashes, jr_out_dir
 
 import numpy as np
@@ -458,6 +458,14 @@ def validate_config(cfg, cfg_path):
 # Data loading
 # ---------------------------------------------------------------------------
 
+def finite_float(text):
+    """float() that also refuses nan and inf."""
+    v = float(text)
+    if not np.isfinite(v):
+        raise ValueError(text)
+    return v
+
+
 def load_data(cfg, cfg_dir):
     if not cfg.has_section("data"):
         die("❌ Config is missing required [data] section.")
@@ -476,8 +484,12 @@ def load_data(cfg, cfg_dir):
     delim_key = sec.get("delimiter", "auto").strip().lower()
 
     x_vals, y_vals = [], []
-    with open(csv_path, newline="", encoding="utf-8") as f:
-        raw = f.read()
+    try:
+        with open(csv_path, newline="", encoding="utf-8-sig") as f:
+            raw = f.read()
+    except UnicodeDecodeError:
+        die(f"❌ {os.path.basename(csv_path)} has a character that is not UTF-8. "
+            "Save the file as 'CSV UTF-8' and run again.")
 
     lines = raw.splitlines()
     if not lines:
@@ -503,8 +515,8 @@ def load_data(cfg, cfg_dir):
             # Parse both before appending either, so a bad cell cannot
             # leave an orphan X and shift every later row out of alignment.
             try:
-                xv = float(parts[xi])
-                yv = float(parts[yi])
+                xv = finite_float(parts[xi])
+                yv = finite_float(parts[yi])
             except (ValueError, IndexError):
                 warn(f"⚠️  Row {i}: could not parse '{x_col}' or '{y_col}' — skipped")
                 continue
@@ -528,6 +540,12 @@ def load_data(cfg, cfg_dir):
             die(f"❌ [data] delimiter '{delim_key}' not recognised. "
                 f"Use: comma, tab, semicolon, whitespace, or auto.")
 
+        # A stray double quote joins all rows up to the next one, so check first.
+        for i, line in enumerate(lines, start=1):
+            if line.count('"') % 2:
+                die(f"❌ {os.path.basename(csv_path)}: line {i} has a stray or "
+                    "unclosed double quote. Remove it and run again.")
+
         import io
         reader = csvmod.DictReader(io.StringIO(raw), delimiter=delim_char)
         headers = reader.fieldnames or []
@@ -536,9 +554,13 @@ def load_data(cfg, cfg_dir):
         if y_col not in headers:
             die(f"❌ Y column '{y_col}' not found. Available: {list(headers)}")
         for i, row in enumerate(reader, start=2):
+            if any(extra.strip() for extra in (row.get(None) or [])):
+                die(f"❌ {os.path.basename(csv_path)}: row {i} has more fields than "
+                    "the header. A comma inside a number shifts the columns; use a "
+                    "point as decimal sign.")
             try:
-                xv = float(row[x_col])
-                yv = float(row[y_col])
+                xv = finite_float(row[x_col])
+                yv = finite_float(row[y_col])
             except (ValueError, TypeError):
                 warn(f"⚠️  Row {i}: non-numeric in '{x_col}' or '{y_col}' — skipped")
                 continue

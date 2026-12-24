@@ -47,7 +47,7 @@
 #   Nelson (2004). Accelerated Testing. Wiley.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Helpers (before renv)
@@ -153,7 +153,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -434,7 +434,7 @@ theme_jr <- jr_theme(10)
 # ---------------------------------------------------------------------------
 
 dat <- tryCatch(
-  read.csv(file_path, stringsAsFactors = FALSE),
+  jr_read_csv(file_path),
   error = function(e) stop(paste("Could not read CSV:", conditionMessage(e)))
 )
 
@@ -446,7 +446,7 @@ if (!status_col %in% names(dat))
               ". Available columns: ", paste(names(dat), collapse = ", ")))
 
 times   <- suppressWarnings(as.numeric(dat[[time_col]]))
-statuses <- suppressWarnings(as.integer(dat[[status_col]]))
+statuses <- jr_as_whole(dat[[status_col]])
 
 if (any(is.na(times)))
   stop(paste0("Non-numeric or missing values in column '", time_col, "'."))

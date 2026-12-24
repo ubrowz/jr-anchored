@@ -19,7 +19,7 @@
 #   --lsl <value>       Variables mode: lower specification limit
 #   --usl <value>       Variables mode: upper specification limit
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -96,7 +96,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -112,7 +112,7 @@ if (!file.exists(csv_file)) {
 }
 
 dat <- tryCatch(
-  read.csv(csv_file, stringsAsFactors = FALSE),
+  jr_read_csv(csv_file),
   error = function(e) stop(paste("\u274c Could not read CSV:", e$message))
 )
 
@@ -126,7 +126,7 @@ if (eval_type == "attributes") {
   if (!("result" %in% names(dat))) {
     stop("\u274c Missing column: result\n   Required columns: id, result (0=conforming, 1=defective)")
   }
-  dat$result <- suppressWarnings(as.integer(dat$result))
+  dat$result <- jr_as_whole(dat$result)
   if (any(is.na(dat$result))) {
     stop("\u274c Non-integer or NA values found in the 'result' column.")
   }

@@ -118,56 +118,7 @@ dom_normalise <- function(v) tolower(dom_normalise_number(trimws(v)))
 # UTF-8, a stray quote or a trailing delimiter, and then returns part of the
 # rows or shifted columns. Stops with the line number; returns the number of
 # data records.
-dom_check_table <- function(path, lines, sep) {
-  bad <- which(!validUTF8(lines))
-  if (length(bad)) {
-    dom_stop(sprintf("%s: line %d has a character that is not UTF-8. Save the file as 'CSV UTF-8' and run again.",
-                     path, bad[1]))
-  }
-  at <- which(!grepl("^ *$", lines, useBytes = TRUE))       # blank lines are skipped
-  rec <- lines[at]
-  # One field: "quoted, with "" for a quote", or text without quotes. ws: space
-  # around a quoted field.
-  q <- if (sep == "\t") "\\t" else paste0("[", sep, "]")
-  not_q <- if (sep == "\t") "[^\"\\t]*+" else paste0("[^\"", sep, "]*+")
-  body <- "\"[^\"]*+(?:\"\"[^\"]*+)*+"
-  field <- paste0("(?: *+", body, "\" *+|", not_q, ")")
-  whole <- paste0("^(?:", field, q, ")*+", field, "$")
-  open <- paste0("^(?:", field, q, ")*+ *+", body, "$")     # ends inside a quoted field
-  is_whole <- function(x) grepl(whole, x, perl = TRUE, useBytes = TRUE)
-  ok <- is_whole(rec)
-  drop <- rep(FALSE, length(rec))
-  k <- 1L
-  while (!is.na(k) && k <= length(rec)) {
-    if (ok[k] || drop[k]) {
-      nxt <- which(!ok & !drop)
-      k <- nxt[nxt > k][1]
-      next
-    }
-    # a quoted field may contain line breaks: add lines until it closes
-    r <- rec[k]; m <- k
-    while (!is_whole(r) && m < length(rec) && grepl(open, r, perl = TRUE, useBytes = TRUE)) {
-      m <- m + 1L
-      r <- paste(r, rec[m], sep = "\n")
-    }
-    if (!is_whole(r)) {
-      dom_stop(sprintf("%s: line %d has a stray or unclosed double quote. Remove it, or write the value as \"...\" with every quote inside it doubled.",
-                       path, at[k]))
-    }
-    rec[k] <- r; ok[k] <- TRUE
-    if (m > k) drop[(k + 1L):m] <- TRUE
-  }
-  rec <- rec[!drop]; at <- at[!drop]
-  bare <- gsub(paste0(body, "\""), "", rec, perl = TRUE, useBytes = TRUE)
-  n_fields <- nchar(gsub(paste0("[^", if (sep == "\t") "\t" else sep, "]"), "", bare, useBytes = TRUE),
-                    type = "bytes") + 1L
-  off <- which(n_fields != n_fields[1])
-  if (length(off)) {
-    dom_stop(sprintf("%s: line %d has %d fields, but the header has %d (%d such lines). Check for a trailing or missing delimiter.",
-                     path, at[off[1]], n_fields[off[1]], n_fields[1], length(off)))
-  }
-  length(rec) - 1L
-}
+dom_check_table <- function(path, lines, sep) jr_check_table(path, lines, sep)
 
 # Read CSV, TSV, semicolon- or pipe-separated text; every column as text.
 # The delimiter is the candidate that occurs most often in the header line.

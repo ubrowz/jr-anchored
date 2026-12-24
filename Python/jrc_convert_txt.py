@@ -28,7 +28,7 @@ Example:
   jrc_convert_txt measurements.txt 50
 
 Author: Joep Rous
-Version: 1.0
+Version: 1.1
 """
 
 import sys
@@ -39,6 +39,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 import os
+import math
 
 # Validated environment: refuse to run outside jrrun / its wrapper, then load
 # the shared helpers (bin/jr_helpers.py).
@@ -47,7 +48,7 @@ if not os.environ.get("VENV_PATH") or not os.environ.get("JR_PROJECT_ROOT"):
              "Run this script via jrrun or its wrapper.")
 sys.path.insert(0, os.path.join(os.environ["JR_PROJECT_ROOT"], "bin"))
 
-SCRIPT_VERSION = "1.0"   # single source for banner and help
+SCRIPT_VERSION = "1.1"   # single source for banner and help
 from jr_helpers import jr_log_output_hashes, jr_out_dir
 
 
@@ -96,7 +97,7 @@ def main():
     # Read and parse
     # -----------------------------------------------------------------------
 
-    with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+    with open(file_path, "r", encoding="utf-8-sig", errors="replace") as f:
         all_lines = f.readlines()
 
     total_lines = len(all_lines)
@@ -124,6 +125,8 @@ def main():
         normalized = stripped.replace(",", ".")
         try:
             val = float(normalized)
+            if not math.isfinite(val):
+                raise ValueError
             values.append((row_id, val))
             row_id += 1
         except ValueError:

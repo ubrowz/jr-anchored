@@ -38,7 +38,7 @@
 # k_factor(N, p, confidence) == k_sample is located precisely in ~50 iterations.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -49,7 +49,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(tolerance)
@@ -125,7 +125,7 @@ upper_only <- !has_spec1 && has_spec2
 # ---------------------------------------------------------------------------
 
 mydata <- tryCatch(
-  read.table(file_path, header = TRUE, sep = ",", dec = ".", row.names = 1),
+  jr_read_csv(file_path, row_names = TRUE),
   error = function(e) stop(paste("Failed to read CSV file:", e$message))
 )
 
@@ -143,7 +143,7 @@ if (!col %in% names(mydata)) {
   ))
 }
 
-x_raw <- mydata[[col]]
+x_raw <- jr_number_column(mydata[[col]], col)
 
 n_bad <- sum(!is.finite(x_raw))
 if (n_bad > 0) {
