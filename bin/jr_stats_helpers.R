@@ -156,7 +156,7 @@ jr_auto_transform_normal <- function(x, alpha = JR_BOXCOX_ALPHA) {
 # The power is the integral over the distribution of s of the probability
 # that the mean passes, given s. This
 # equals the noncentral t result, and does not break down for large effects.
-# Up to v5.1.1 the normal formula ceiling(((z_a + z_b) / effect)^2) + 1 was
+# Up to v5.1.0 the normal formula ceiling(((z_a + z_b) / effect)^2) + 1 was
 # used, which is up to 3 too low (known answers check, 2026-12).
 # ===========================================================================
 # Mean of f(s) when s is the SD of a normal sample with df degrees of freedom

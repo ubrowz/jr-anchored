@@ -12,6 +12,8 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+Version 5.1.1 was prepared but not published; its changes are included here.
+
 ### Fixed
 
 Known answers, found by comparing 61 scripts with independent calculations in
@@ -70,28 +72,7 @@ of damaged copies.
   skipped with a message.
 - `jrc_doe_analyse` reads a results file that was saved by Excel.
 
-### Changed
-
-- **Some files that were accepted are now refused.** An empty cell, `NA` or
-  `n/a` is a missing value; other text in a number column (for example `<0.5` or
-  `abc`) stops the run. Before, some scripts left such rows out with a message.
-- The capability, normality, outlier, descriptive and sample size scripts for
-  measured data accept `n/a` as a missing value; before, it stopped the run.
-
-### Added
-
-- `docs/RELEASE_QUALITY.md`: five checks before every release, enforced by
-  `tools/owner_prepare_release.py`.
-- 60 OQ tests with damaged files, at least one for every script changed here.
-
----
-
-## [5.1.1] — 2026-12-24
-
-### Fixed
-
-Review of the AI Validation module (`jrc_dom_*`, now v1.1). OQ tests: 104 → 129 in
-the module, 977 → 1002 in total.
+Review of the AI Validation module (`jrc_dom_*`, now v1.1).
 
 - **Reports on part of a table**: a character that is not UTF-8, a stray double
   quote or a trailing delimiter made the scripts read part of the rows, or
@@ -121,6 +102,23 @@ the module, 977 → 1002 in total.
 - AI Validation page: a row filter without a value no longer uses all rows; a run
   that certifies no threshold clears the frozen one; the claim limits follow the
   claim type; no default threshold is filled in without a certificate.
+
+### Changed
+
+- **Some files that were accepted are now refused.** An empty cell, `NA` or
+  `n/a` is a missing value; other text in a number column (for example `<0.5` or
+  `abc`) stops the run. Before, some scripts left such rows out with a message.
+- The capability, normality, outlier, descriptive and sample size scripts for
+  measured data accept `n/a` as a missing value; before, it stopped the run.
+
+### Added
+
+- `docs/RELEASE_QUALITY.md`: five checks before every release, enforced by
+  `tools/owner_prepare_release.py`.
+- OQ tests: 977 → 1137. New are 60 tests with damaged files, 61 with known answers,
+  14 round trip tests and 25 for the AI Validation module.
+
+---
 
 ## [5.1.0] — 2026-12-23
 

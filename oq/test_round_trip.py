@@ -24,7 +24,7 @@ def test_tc_disc_011_sample_size_verifies():
 
 def test_tc_discici_010_proportion_verifies():
     """TC-DISCICI-010: the printed jrc_ss_discrete_ci proportion passes jrc_verify_discrete"""
-    # Rounded to nearest (v5.1.1) all four were printed too high
+    # Rounded to nearest (v5.1.0) all four were printed too high
     for c, n, f in ((0.95, 59, 0), (0.80, 241, 4), (0.95, 23, 0), (0.90, 91, 5)):
         p = printed(out(run("jrc_ss_discrete_ci.R", c, n, f)), "proportion achieved:")
         assert "PASSED" in out(run("jrc_verify_discrete.R", n, f, p, c)), (c, n, f, p)

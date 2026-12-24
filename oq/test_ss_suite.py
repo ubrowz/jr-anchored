@@ -426,7 +426,7 @@ class TestSsSigma:
     def test_tc_sigma_005_n_exact_precision15_1sided_power090_c095(self):
         """TC-SIGMA-005: precision=1.5, 1-sided, power=0.90, C=0.95 → n=6
         Exact power of the t-test (noncentral t distribution), calculated in SciPy.
-        The normal approximation used up to v5.1.1 gave 5.
+        The normal approximation used up to v5.1.0 gave 5.
         """
         r = run("jrc_ss_sigma.R", "1.5", "9.0", "-")
         assert r.returncode == 0
@@ -438,7 +438,7 @@ class TestSsSigma:
     def test_tc_sigma_006_n_exact_precision10_2sided_power095_c095(self):
         """TC-SIGMA-006: precision=1.0, 2-sided, power=0.95, C=0.95 → n=16
         Exact power of the t-test (noncentral t distribution), calculated in SciPy.
-        The normal approximation used up to v5.1.1 gave 14.
+        The normal approximation used up to v5.1.0 gave 14.
         """
         r = run("jrc_ss_sigma.R", "1.0", "9.0", "11.0")
         assert r.returncode == 0
@@ -562,7 +562,7 @@ class TestSsEquivalence:
     def test_tc_equiv_006_n_exact_power095_c095(self):
         """TC-EQUIV-006: delta=0.5, sd=1.0, sides=2, power=0.95, C=0.95 → n=54
         Exact power of the TOST procedure, calculated in SciPy.
-        The normal approximation used up to v5.1.1 gave 53.
+        The normal approximation used up to v5.1.0 gave 53.
         """
         r = run("jrc_ss_equivalence.R", "0.5", "1.0", "2")
         assert r.returncode == 0
