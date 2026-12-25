@@ -204,7 +204,7 @@ class TestSpcCNumeric:
         c-bar for c_stable.csv = 4.960 ± 0.001.
         Independent reference: sum(defects) / k = 124 / 25 = 4.960.
         """
-        r = run("jrc_spc_c.R", data("c_stable.csv"), "defects")
+        r = run("jrc_spc_c.R", data("c_stable.csv"))
         assert r.returncode == 0, combined(r)
         cbar = extract_float(r, "c-bar:")
         print(f"  c-bar: extracted = {cbar}")
@@ -219,7 +219,7 @@ class TestSpcCNumeric:
         UCL for c_stable.csv = 11.641 ± 0.010.
         Independent reference: c-bar + 3*sqrt(c-bar) = 4.960 + 3*2.2271 = 11.641.
         """
-        r = run("jrc_spc_c.R", data("c_stable.csv"), "defects")
+        r = run("jrc_spc_c.R", data("c_stable.csv"))
         assert r.returncode == 0, combined(r)
         ucl = extract_float(r, "UCL:")
         print(f"  UCL: extracted = {ucl}")

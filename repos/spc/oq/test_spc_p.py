@@ -230,7 +230,7 @@ class TestSpcPNumeric:
         p-bar for p_stable.csv = 0.04160 ± 0.0001.
         Independent reference: 104 total defectives / 2500 total inspected = 0.04160.
         """
-        r = run("jrc_spc_p.R", data("p_stable.csv"), "defectives", "n")
+        r = run("jrc_spc_p.R", data("p_stable.csv"))
         assert r.returncode == 0, combined(r)
         pbar = extract_float(r, "p-bar:")
         print(f"  p-bar: extracted = {pbar}")
@@ -245,7 +245,7 @@ class TestSpcPNumeric:
         UCL for p_stable.csv = 0.10150 ± 0.0010.
         Independent reference: p-bar + 3*sqrt(p-bar*(1-p-bar)/n) = 0.1015.
         """
-        r = run("jrc_spc_p.R", data("p_stable.csv"), "defectives", "n")
+        r = run("jrc_spc_p.R", data("p_stable.csv"))
         assert r.returncode == 0, combined(r)
         ucl = extract_float(r, "UCL:")
         print(f"  UCL: extracted = {ucl}")

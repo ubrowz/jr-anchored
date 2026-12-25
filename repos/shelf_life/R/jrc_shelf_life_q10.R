@@ -22,7 +22,7 @@
 #   and Medical Devices, ASTM International.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Argument validation (before renv — argument errors surface immediately)
@@ -78,8 +78,9 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 }
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
+jr_check_args(args, 4)
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Report function (requires JR Anchored Validation Pack)

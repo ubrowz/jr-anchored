@@ -31,7 +31,7 @@
 #   - Explore the effect of mean and SD on required sample sizes
 #
 # Author: Joep Rous
-# Version: 1.0
+# Version: 1.1
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -42,13 +42,14 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.0"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 
 # ---------------------------------------------------------------------------
 # Input validation
 # ---------------------------------------------------------------------------
 
 args <- commandArgs(trailingOnly = TRUE)
+jr_check_args(args, 5)
 
 if (length(args) < 4) {
   stop(paste(

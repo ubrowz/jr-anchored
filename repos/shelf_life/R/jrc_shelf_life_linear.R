@@ -54,7 +54,7 @@
 # FAIL when it crosses earlier (code review 2026-10, SL-02).
 #
 # Author: Joep Rous
-# Version: 1.5
+# Version: 1.6
 
 # ---------------------------------------------------------------------------
 # Argument validation
@@ -132,8 +132,9 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 }
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
+jr_check_args(args, 3, c("--direction", "--pool", "--transform"))
 
-SCRIPT_VERSION <- "1.5"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.6"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)

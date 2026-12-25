@@ -73,6 +73,7 @@ embed_png <- function(gg, width = 7, height = 4.5) {
 # ---------------------------------------------------------------------------
 
 args <- commandArgs(trailingOnly = TRUE)
+jr_check_args(args, 2)
 
 if (length(args) < 2) {
   stop(paste(

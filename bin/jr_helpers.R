@@ -308,6 +308,29 @@ jr_save_titled_png <- function(out_file, title, plots, nrow = 1, ncol = 1,
   invisible(out_file)
 }
 
+# --- Unknown arguments (v5.1.4)
+# A misspelled option or an extra value stops the run. Without this check the
+# script would continue with the default, so the user gets another analysis than
+# they asked for. args: what is left after removing flags without a value
+# (--report); n_max: number of positional arguments, optional ones included;
+# value_flags: options that are followed by a value.
+jr_check_args <- function(args, n_max, value_flags = character(0)) {
+  i <- 1L
+  n <- 0L
+  while (i <= length(args)) {
+    if (args[i] %in% value_flags && i < length(args)) {
+      i <- i + 2L
+      next
+    }
+    n <- n + 1L
+    if (n > n_max || args[i] %in% value_flags || grepl("^--[A-Za-z]", args[i])) {
+      stop(paste0("Unknown argument, or option without a value: ", args[i]), call. = FALSE)
+    }
+    i <- i + 1L
+  }
+  invisible(TRUE)
+}
+
 # --- Strict reading of data files (v5.1.2)
 # read.csv() joins rows between two stray quotes, pads short rows and only
 # warns, so a script could report on part of a file. All scripts read data

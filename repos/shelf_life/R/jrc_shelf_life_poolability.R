@@ -36,7 +36,7 @@
 # regression lines.
 #
 # Author: Joep Rous
-# Version: 1.2
+# Version: 1.3
 
 # ---------------------------------------------------------------------------
 # Argument validation
@@ -64,8 +64,9 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 }
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
+jr_check_args(args, 1)
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)

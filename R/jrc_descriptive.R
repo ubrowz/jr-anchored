@@ -26,7 +26,7 @@
 #   Confidence     — 95% CI on the mean (t-distribution)
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -37,7 +37,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(e1071)   # For skewness() and kurtosis()
@@ -48,6 +48,7 @@ suppressPackageStartupMessages({
 # ---------------------------------------------------------------------------
 
 args <- commandArgs(trailingOnly = TRUE)
+jr_check_args(args, 2)
 
 if (length(args) < 2) {
   stop(paste(

@@ -21,7 +21,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
 
 #
 # Provides Gauge R&R study design guidance based on AIAG MSA (Measurement
@@ -62,13 +62,14 @@ SCRIPT_VERSION <- "1.1"   # single source for banner, report and JSON
 #   7th ed. Wiley. Chapter 12.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Input validation
 # ---------------------------------------------------------------------------
 
 args <- commandArgs(trailingOnly = TRUE)
+jr_check_args(args, 3)
 
 if (length(args) < 3) {
   stop(paste(

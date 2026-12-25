@@ -31,6 +31,13 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   higher if the center points vary a lot. Two factors without replicates now give p-values.
   Experiments without center points are not affected. **If you used center points, run
   the analysis again.** Checked against a published example (Montgomery) and SciPy.
+- **Command line: 40 analyses ignored an unknown option or an extra value (up to
+  v5.1.3).** A misspelled option, such as `--directoin high` for `--direction high` in
+  `jrc_shelf_life_linear`, was skipped without a message, and the analysis used the
+  default. These analyses now stop with "Unknown argument". The other analyses already
+  did. The app was not affected, because it fills in the options itself. **If a
+  command of yours now stops, check whether an earlier result used the option you
+  intended.** One test per analysis was added.
 - App: when a file has no column with the usual name (`value`, `time`, `x`, ...), no
   column is selected and you must choose one. Before, the first column was selected,
   often the row numbers.

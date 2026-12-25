@@ -64,6 +64,11 @@ def main():
         print("     jrc_convert_txt measurements.txt 50 200")
         sys.exit(1)
 
+    # A fourth value is a typing error, so stop instead of ignoring it
+    if len(sys.argv) > 4:
+        print(f"❌ Unknown argument: {sys.argv[4]}", file=sys.stderr)
+        sys.exit(1)
+
     file_path = sys.argv[1]
 
     if not os.path.isfile(file_path):

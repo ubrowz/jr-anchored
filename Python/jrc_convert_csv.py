@@ -101,6 +101,11 @@ def main():
         print("     jrc_convert_csv data.txt 2 0 space")
         sys.exit(1)
 
+    # A fifth value is a typing error, so stop instead of ignoring it
+    if len(sys.argv) > 5:
+        print(f"❌ Unknown argument: {sys.argv[5]}", file=sys.stderr)
+        sys.exit(1)
+
     file_path  = sys.argv[1]
     col_arg    = sys.argv[2]
     skip_arg   = sys.argv[3]
