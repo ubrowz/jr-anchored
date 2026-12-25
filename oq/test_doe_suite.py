@@ -8,6 +8,9 @@ Regression assertions (code review 2026-10):
   TC-DOE-DES-019  low >= high for a factor → non-zero exit, factor named
   TC-DOE-ANA-016  Resolution III fractional (3 factors, 4 runs) → main effects only, aliases listed
   TC-DOE-ANA-017  Saturated unreplicated 2^2 → Lenth pseudo standard error used, note printed
+  TC-DOE-ANA-023  Montgomery 2^4 with 4 centre points → published sums of squares, pure error in the residual
+  TC-DOE-ANA-024  2^2 with 3 centre points → p-values from pure error (2 df)
+  TC-DOE-ANA-025  2^2 with 1 centre point → no residual df, Lenth note, no p-values
   TC-DOE-ANA-018  Factor with a single level in the factorial runs → non-zero exit, factor named
 """
 import sys
@@ -340,7 +343,7 @@ class TestDoeAnalyseExtended:
         """TC-DOE-ANA-012: full2 with centre points far from factorial mean → curvature is significant.
 
         Data: factorial mean = 20.09, centre mean = 21.1 (3 points).
-        Analytically: SS_curv≈2.24, MS_resid≈0.011, F≈199 → p << 0.001.
+        Analytically: SS_curv=2.2367, MS_resid=0.06375 (3 df, incl. pure error), F=35.1, p=0.0096.
         """
         r = run("jrc_doe_analyse.R", data("doe_results_full2_3f_cp.csv"), str(tmp_path))
         assert r.returncode == 0
@@ -348,13 +351,13 @@ class TestDoeAnalyseExtended:
         m = re.search(r"curvature\s*:\s+(not significant|significant)", out)
         assert m is not None, f"Curvature verdict not found in output. Output was:\n{out}"
         assert m.group(1) == "significant", \
-            f"Expected 'significant' curvature (p<<0.001), got: '{m.group(1)}'"
+            f"Expected 'significant' curvature (p=0.0096), got: '{m.group(1)}'"
 
     def test_tc_doe_ana_013_curvature_not_significant(self, tmp_path):
         """TC-DOE-ANA-013: full2 with centre points near factorial mean → curvature is not significant.
 
         Data: factorial mean = 20.09, centre mean = 20.0 (3 points at 20.0).
-        Analytically: SS_curv≈0.017, MS_resid≈0.011, F≈1.49 → p≈0.44.
+        Analytically: SS_curv=0.0167, MS_resid=0.00375 (3 df), F=4.45, p=0.125.
         """
         r = run("jrc_doe_analyse.R", data("doe_results_no_curvature.csv"), str(tmp_path))
         assert r.returncode == 0
@@ -362,7 +365,7 @@ class TestDoeAnalyseExtended:
         m = re.search(r"curvature\s*:\s+(not significant|significant)", out)
         assert m is not None, f"Curvature verdict not found in output. Output was:\n{out}"
         assert m.group(1) == "not significant", \
-            f"Expected 'not significant' curvature (p≈0.44), got: '{m.group(1)}'"
+            f"Expected 'not significant' curvature (p=0.125), got: '{m.group(1)}'"
 
     def test_tc_doe_ana_014_constant_response(self, tmp_path):
         """TC-DOE-ANA-014: all response values identical (zero variance) → degenerate fit detected.
@@ -445,3 +448,58 @@ class TestDoeMediumRegression:
         out = combined(r)
         assert r.returncode != 0, out
         assert "Factor 'Pressure' has a single level" in out, out
+
+
+def anova_rows(folder):
+    """The ANOVA table of the newest report: {term: [SS, df, MS, F, p]} as text."""
+    page = max(folder.glob("doe_analysis_*.html"), key=lambda q: q.stat().st_mtime).read_text(encoding="utf-8")
+    body = page.split("<h2>ANOVA Table</h2>")[1].split("<tbody>")[1].split("</tbody>")[0]
+    rows = [re.findall(r"<td>(.*?)</td>", tr) for tr in body.split("</tr>") if "<td>" in tr]
+    return {r[0]: r[1:] for r in rows}
+
+
+class TestDoeCentrePoints:
+    """Centre points give an error estimate (v1.3). F and p calculated in SciPy 1.x."""
+
+    def test_tc_doe_ana_023_montgomery_centre_points(self, tmp_path):
+        """TC-DOE-ANA-023: Montgomery, Design and Analysis of Experiments, filtration rate
+        2^4 with centre points 73, 75, 66, 69. Published: SS_A 1870.56, SS_C 390.06,
+        SS_D 855.56, SS_AC 1314.06, SS_AD 1105.56, SS_curvature 1.51, SS_pure error 48.75.
+        Residual = higher-order interactions 127.81 (5 df) + pure error 48.75 (3 df)."""
+        r = run("jrc_doe_analyse.R", data("doe_results_montgomery_2p4_cp.csv"), str(tmp_path))
+        assert r.returncode == 0, combined(r)
+        t = anova_rows(tmp_path)
+        for term, ss in (("A", 1870.5625), ("C", 390.0625), ("D", 855.5625), ("A:C", 1314.0625),
+                         ("A:D", 1105.5625), ("Curvature (centre points)", 1.5125), ("Residuals", 176.5625)):
+            assert float(t[term][0]) == pytest.approx(ss, abs=1e-3), (term, t[term])
+        assert t["Residuals"][1] == "8", t["Residuals"]
+        assert float(t["A"][3]) == pytest.approx(84.7547, abs=1e-3)
+        assert float(t["C"][4]) == pytest.approx(0.002980, abs=1e-4)
+        assert float(t["Curvature (centre points)"][4]) == pytest.approx(0.800102, abs=1e-4)
+        assert re.search(r"Significant:\s+A, C, D, A:C, A:D\s*\n", combined(r)), combined(r)
+
+    def test_tc_doe_ana_024_two_factors_with_centre_points(self, tmp_path):
+        """TC-DOE-ANA-024: 2^2 without replicates and 3 centre points: residual = pure error, 2 df"""
+        r = run("jrc_doe_analyse.R", data("doe_results_full2_2f_cp.csv"), str(tmp_path))
+        out = combined(r)
+        assert r.returncode == 0, out
+        t = anova_rows(tmp_path)
+        assert t["Residuals"][:2] == ["0.1800", "2"], t["Residuals"]
+        for term, p in (("Press", 0.002333), ("Temp:Press", 0.005578), ("Curvature (centre points)", 0.474774)):
+            assert float(t[term][4]) == pytest.approx(p, abs=1e-4), (term, t[term])
+        assert "Lenth" not in out, out
+
+    def test_tc_doe_ana_025_one_centre_point(self, tmp_path):
+        """TC-DOE-ANA-025: one centre point is no repeat, so there is no error estimate"""
+        with open(data("doe_results_full2_2f_cp.csv"), encoding="utf-8") as fh:
+            lines = fh.read().splitlines()[:7]
+        path = tmp_path / "one_cp.csv"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        r = run("jrc_doe_analyse.R", str(path), str(tmp_path))
+        out = combined(r)
+        assert r.returncode == 0, out
+        assert "Lenth's pseudo standard error" in out, out
+        assert ".jr_curvature" not in out, out
+        t = anova_rows(tmp_path)
+        assert "Residuals" not in t or t["Residuals"][1] == "0", t
+        assert not re.match(r"[<0-9]", t["Temp"][4].replace("NaN", "")), t["Temp"]

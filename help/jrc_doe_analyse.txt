@@ -73,17 +73,21 @@ ANALYSIS DETAILS
 	    pb                 : response ~ F1 + F2 + ...
 	                         (main effects only — PB does not support interactions)
 
-	  lm() is used on factorial runs only. Centre-point data is used only for
-	  the curvature test.
+	  When there are centre points, all runs are fitted together with one extra
+	  term, "Curvature (centre points)". This term takes up the difference
+	  between the centre and the factorial runs, so the effects are the same as
+	  without centre points. The repeated centre points add n_c - 1 degrees of
+	  freedom to the residual (pure error). Up to version 1.2 (release v5.1.3)
+	  the centre points were not used for the residual.
 
 	ANOVA table
 	  Sequential (Type I) ANOVA via anova(lm(...)).
 	  Rows with p < 0.05 are highlighted in light blue.
 
 	Pareto chart
-	  Standardised effects are computed as coef / residual_std_error (intercept
-	  excluded). The reference line at |effect| = 2.0 approximates the t-critical
-	  value for α = 0.05 and is a conventional screening threshold.
+	  Standardised effect = coefficient / its standard error (t-value; intercept
+	  and curvature excluded). The reference line is t(0.975, residual degrees
+	  of freedom), consistent with the ANOVA p-values.
 
 	Main effects plot
 	  Mean response at each factor level, computed from factorial runs. One
@@ -103,7 +107,7 @@ ANALYSIS DETAILS
 
 	  where n_f = factorial runs, n_c = centre-point runs, ybar_f = factorial
 	  mean, ybar_c = centre-point mean. This is compared to the residual mean
-	  square from the factorial model as an F-test on 1 and df_residual degrees
+	  square of the model as an F-test on 1 and df_residual degrees
 	  of freedom. A significant result (p < 0.05) suggests a non-linear response
 	  and recommends a higher-order design.
 
@@ -128,20 +132,17 @@ NOTES
 	across factors of different scales. Actual factor values are used only
 	for axis labels in the main effects and interaction plots.
 
-	Significance threshold: α = 0.05 is used throughout. The Pareto chart
-	reference line at |standardised effect| = 2.0 is a conventional approximation
-	to this threshold and is consistent with many DoE textbooks. The exact p-
-	values in the ANOVA table should be used for formal conclusions.
+	Significance threshold: α = 0.05 is used throughout.
 
 	Plackett-Burman limitations: PB designs are main-effects-only screening
 	designs. Two-factor interactions are partially confounded with main effects.
 	The interaction plot is not generated for pb designs. Significant main effects
 	from a PB screen should be followed up with a full or fractional factorial.
 
-	Degrees of freedom: if the model cannot be fitted due to insufficient
-	degrees of freedom (e.g. a saturated design with no replication), the script
-	will stop with an informative message. Add centre points or replicates to
-	the original design to provide a pure-error estimate.
+	Degrees of freedom: a design without residual degrees of freedom (e.g. two
+	factors, no replicates, fewer than two centre points) gives no p-values.
+	Effects are then judged with Lenth's pseudo standard error, and a note says
+	so. Add replicates, or at least two centre points, to get p-values.
 
 	After analysing results, update CHANGELOG.md and run admin/admin_create_hash
 	if any script files were modified.

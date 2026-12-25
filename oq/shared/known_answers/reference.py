@@ -271,11 +271,12 @@ def doe(path, resp, factors):
     eff = {f: c for f, c in zip(factors, X)}
     eff.update({f"{a}:{b}": eff[a] * eff[b] for i, a in enumerate(factors) for b in factors[i + 1:]})
     ss = {k: (c @ y) ** 2 / len(y) for k, c in eff.items()}
-    df = len(y) - 1 - len(ss)
-    ms = (((y - y.mean()) ** 2).sum() - sum(ss.values())) / df
-    out = [(rf"<td[^>]*>{k}</td>", [v, 1, v, v / ms, st.f.sf(v / ms, 1, df)], 6e-5) for k, v in ss.items()]
-    out = [(a, b[:3], c) for a, b, c in out]
     c = r[resp].astype(float)[~fac]
+    pure = ((c - c.mean()) ** 2).sum() if len(c) else 0.0   # repeated centre points
+    df = len(y) - 1 - len(ss) + max(len(c) - 1, 0)
+    ms = (((y - y.mean()) ** 2).sum() - sum(ss.values()) + pure) / df
+    out = [(rf"<td[^>]*>{k}</td>", [v, 1, v, v / ms, st.f.sf(v / ms, 1, df)], 6e-5) for k, v in ss.items()]
+    out = [(a, b[:4], c) for a, b, c in out]
     if len(c):
         sc = len(y) * len(c) * (y.mean() - c.mean()) ** 2 / (len(y) + len(c))
         out.append(("Curvature: +(?:not )?significant \\(p =", st.f.sf(sc / ms, 1, df), 6e-5))
@@ -283,6 +284,7 @@ def doe(path, resp, factors):
 
 
 doe("oq/data/doe_results_full2_3f_cp.csv", "SealStrength_N", ["Temperature", "Pressure", "DwellTime"])
+doe("oq/data/doe_results_montgomery_2p4_cp.csv", "Rate", ["A", "B", "C", "D"])
 
 
 # --- Reliability demonstration -------------------------------------------------

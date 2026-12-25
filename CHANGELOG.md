@@ -22,6 +22,15 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   A value above 40 does not run, and the message gives the converted value. The
   script itself and results from the command line in kcal/mol were correct. **If you
   used this analysis in the app, check the unit in your report.**
+- **`jrc_doe_analyse`: center points now count in the error estimate (up to v5.1.3
+  they did not).** The help text said that repeated center points give an estimate of
+  random variation, but they were only used for the curvature test. Effects and sums
+  of squares do not change. In experiments with two or more center points, the p-values
+  for effects and curvature do change, and R² now includes the curvature. The old
+  p-values were usually too high, so a real effect could be missed; they can also become
+  higher if the center points vary a lot. Two factors without replicates now give p-values.
+  Experiments without center points are not affected. **If you used center points, run
+  the analysis again.** Checked against a published example (Montgomery) and SciPy.
 - App: when a file has no column with the usual name (`value`, `time`, `x`, ...), no
   column is selected and you must choose one. Before, the first column was selected,
   often the row numbers.

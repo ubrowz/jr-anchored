@@ -1,0 +1,9 @@
+# jrc_doe_design: type=full2, response=Y
+run,std_order,is_centre,Temp,Press,Y
+1,1,FALSE,160,2,14.0
+2,2,FALSE,200,2,20.0
+3,3,FALSE,160,5,16.2
+4,4,FALSE,200,5,30.2
+5,,TRUE,180,3.5,20.3
+6,,TRUE,180,3.5,20.0
+7,,TRUE,180,3.5,20.6

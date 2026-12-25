@@ -23,7 +23,7 @@
 # Needs the <ggplot2> library.
 #
 # Author: Joep Rous
-# Version: 1.2
+# Version: 1.3
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -34,7 +34,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -211,7 +211,7 @@ if (n_centre > 0) {
   if (any(missing_resp_cp)) {
     warning(paste0(
       "\u26a0\ufe0f  ", sum(missing_resp_cp), " centre-point run(s) have missing response values. ",
-      "These will be excluded from the curvature test."
+      "These will be excluded from the analysis."
     ))
     centre_rows <- centre_rows[!missing_resp_cp, , drop = FALSE]
     n_centre    <- nrow(centre_rows)
@@ -316,6 +316,23 @@ if (design_type == "fractional" && k >= 3) {
   }
 }
 
+# Centre points: all runs are fitted together, with one extra column that is 1
+# for centre points and 0 for factorial runs. That column takes up the mean
+# difference (the curvature), so the effects are identical to a fit on the
+# factorial runs alone, while the n_c - 1 degrees of freedom of the repeated
+# centre points (pure error) are added to the residual (Montgomery, Design and
+# Analysis of Experiments, addition of center points to the 2^k design).
+CURV <- ".jr_curvature"
+fit_data <- fact_coded[c(factor_names, response_name)]
+if (n_centre > 0) {
+  centre_coded <- centre_rows[c(factor_names, response_name)]
+  centre_coded[factor_names] <- 0
+  centre_coded[[response_name]] <- as.numeric(centre_rows[[response_name]])
+  fit_data[[CURV]]     <- 0
+  centre_coded[[CURV]] <- 1
+  fit_data <- rbind(fit_data, centre_coded)
+}
+
 formula_str <- switch(design_type,
   full2      = paste0("`", response_name, "` ~ (", factor_terms, ")^2"),
   fractional = if (fit_main_only) paste0("`", response_name, "` ~ ", factor_terms) else
@@ -326,9 +343,11 @@ formula_str <- switch(design_type,
   },
   pb         = paste0("`", response_name, "` ~ ", factor_terms)
 )
+# First in the formula: its sequential sum of squares is then the curvature SS.
+if (n_centre > 0) formula_str <- sub(" ~ ", paste0(" ~ `", CURV, "` + "), formula_str, fixed = TRUE)
 
 fit <- tryCatch(
-  lm(as.formula(formula_str), data = fact_coded),
+  lm(as.formula(formula_str), data = fit_data),
   error = function(e) stop(paste0(
     "\u274c Model could not be fitted: ", e$message, ". ",
     "This may happen when there are not enough degrees of freedom for the chosen design type. ",
@@ -348,7 +367,7 @@ sigma_resid <- fit_summary$sigma
 # Standardised effects = t-values (coefficient / its standard error), as in
 # the Minitab Pareto chart; terms that lm() could not estimate are dropped.
 coef_tab    <- fit_summary$coefficients
-coef_tab    <- coef_tab[rownames(coef_tab) != "(Intercept)", , drop = FALSE]
+coef_tab    <- coef_tab[!gsub("`", "", rownames(coef_tab)) %in% c("(Intercept)", CURV), , drop = FALSE]
 std_effects <- coef_tab[, "t value"]
 names(std_effects) <- rownames(coef_tab)
 df_resid_fit <- fit$df.residual
@@ -364,7 +383,7 @@ use_lenth     <- FALSE
 # Code review 2026-10, COR-03.
 if (df_resid_fit == 0) {
   cf  <- stats::coef(fit)
-  cf  <- cf[names(cf) != "(Intercept)" & !is.na(cf)]
+  cf  <- cf[!gsub("`", "", names(cf)) %in% c("(Intercept)", CURV) & !is.na(cf)]
   s0  <- 1.5 * stats::median(abs(cf))
   pse <- 1.5 * stats::median(abs(cf)[abs(cf) < 2.5 * s0])
   if (length(cf) >= 2 && is.finite(pse) && pse > 0) {
@@ -380,17 +399,23 @@ if (df_resid_fit == 0) {
     std_effects   <- cf * NA_real_
     model_notes   <- c(model_notes, paste0(
       "No residual degrees of freedom (saturated model) and Lenth's pseudo standard error ",
-      "is zero or undefined: no significance can be assessed. Add replicates or centre points."))
+      "is zero or undefined: no significance can be assessed. Add replicates, or at least two centre points."))
   }
 }
 std_effects_abs <- abs(std_effects)
 std_effects_sorted <- sort(std_effects_abs, decreasing = FALSE)  # ascending for horizontal bar
 
 # Significant terms from ANOVA (p < 0.05, excluding Residuals)
+# The curvature term is shown after the factors, just before the residuals.
 anova_df         <- as.data.frame(anova_table)
+is_curv          <- gsub("`", "", rownames(anova_df)) == CURV
+is_res           <- rownames(anova_df) == "Residuals"
+anova_df         <- anova_df[c(which(!is_curv & !is_res), which(is_curv), which(is_res)), , drop = FALSE]
 anova_terms      <- rownames(anova_df)
+curv_row         <- gsub("`", "", anova_terms) == CURV
+anova_terms[curv_row] <- "Curvature (centre points)"
 anova_p          <- anova_df[["Pr(>F)"]]
-significant_terms <- anova_terms[!is.na(anova_p) & anova_p < 0.05 & anova_terms != "Residuals"]
+significant_terms <- anova_terms[!is.na(anova_p) & anova_p < 0.05 & anova_terms != "Residuals" & !curv_row]
 if (use_lenth) {
   significant_terms <- gsub("`", "", names(std_effects)[abs(std_effects) > t_crit_pareto])
 }
@@ -409,7 +434,7 @@ if (n_centre > 0) {
 
   ss_curvature <- (n_f * n_c * (ybar_f - ybar_c)^2) / (n_f + n_c)
 
-  # Residual MS from the factorial model
+  # Residual MS of the model (replicated runs, centre points, unfitted interactions)
   resid_row <- anova_df[anova_terms == "Residuals", , drop = FALSE]
   ms_resid  <- if (nrow(resid_row) > 0 && resid_row[["Df"]] > 0) {
     resid_row[["Mean Sq"]]
@@ -463,7 +488,7 @@ if (n_centre > 0) {
     curvature_html <- paste0(
       '<div class="card">',
       '<h2>Curvature Test</h2>',
-      '<p>Curvature test could not be performed: no residual degrees of freedom in the factorial model.</p>',
+      '<p>Curvature test could not be performed: no residual degrees of freedom, or no residual variation. Use at least two centre points.</p>',
       '</div>'
     )
   }
@@ -633,7 +658,7 @@ if (design_type %in% c("full2", "fractional") && k >= 2) {
 sig_bullets <- character(0)
 for (i in seq_along(anova_terms)) {
   trm <- anova_terms[i]
-  if (trm == "Residuals") next
+  if (trm == "Residuals" || curv_row[i]) next
   pv  <- anova_p[i]
   if (is.na(pv)) next
   if (pv < 0.05) {
@@ -658,7 +683,7 @@ anova_rows_html <- paste(vapply(seq_along(anova_terms), function(i) {
   row_bg <- if (!is.na(pv) && pv < 0.05) ' style="background-color:#EBF3FB"' else ""
   paste0(
     "<tr", row_bg, ">",
-    "<td>", htmlEscape(trm), "</td>",
+    "<td>", htmlEscape(gsub("`", "", trm)), "</td>",
     "<td>", fmt_num(row[["Sum Sq"]]),  "</td>",
     "<td>", row[["Df"]],               "</td>",
     "<td>", if (is.na(row[["Mean Sq"]])) "—" else fmt_num(row[["Mean Sq"]]), "</td>",
@@ -947,7 +972,7 @@ html_content <- paste0(
       </table>
     </div>
     <p class="note">Coded values (&minus;1, 0, +1) used for analysis. Effect sizes are comparable across factors.
-    Rows highlighted in blue have p &lt; 0.05.</p>
+    Rows highlighted in blue have p &lt; 0.05.', if (n_centre > 1) paste0(' The residual includes ', n_centre - 1, ' degree', if (n_centre > 2) 's' else '', ' of freedom from the repeated centre points.') else '', '</p>
   </div>
 
   <!-- Pareto Chart -->
