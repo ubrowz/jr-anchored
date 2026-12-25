@@ -30,8 +30,8 @@ Output:
     canonical tool for zero-failure studies.
 
 Notes:
-    The Clopper-Pearson interval is exact (conservative) and is the standard
-    for pass/fail data in design verification (FDA, ISO 13485).
+    The Clopper-Pearson interval is exact (conservative) and is a common
+    choice for pass/fail data in design verification.
 
     The allowable failure rate is 1 − P. For P = 0.95, the allowable failure
     rate is 5.00%.

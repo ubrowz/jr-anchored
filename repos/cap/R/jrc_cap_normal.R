@@ -14,7 +14,10 @@
 #
 # <lsl> and <usl> may each be "-" to omit one-sided. At least one must be a number.
 #
-# Version: 1.2
+# A Shapiro-Wilk test checks the normality assumption. Below p = 0.05 the output
+# warns; the indices and the verdict do not change.
+#
+# Version: 1.3
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -51,7 +54,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -67,7 +70,7 @@ save_cap_normal_report <- function(data_file, col_name, n, lsl, usl,
                                    Cp, Cpk, Pp, Ppk, Cpm,
                                    sigma_level, ppm_total,
                                    ppm_above, ppm_below,
-                                   verdict, png_path) {
+                                   normality, verdict, png_path) {
   jr_require_report_template("pv_report_template.html", log_files = png_path)
   sentinel <- jr_report_template_path("pv_report_template.html")
 
@@ -146,6 +149,8 @@ save_cap_normal_report <- function(data_file, col_name, n, lsl, usl,
     sprintf("<tr><td class=\"l\">Ppk</td><td>%.4f</td></tr>", Ppk),
     sprintf("<tr><td class=\"l\">Sigma Level</td><td>%.2fσ</td></tr>", sigma_level),
     ppm_row,
+    sprintf("<tr><td class=\"l\">Normality (Shapiro-Wilk)</td><td>%s</td></tr>",
+            gsub("<", "&lt;", normality, fixed = TRUE)),
     sep = "\n"
   )
 
@@ -214,6 +219,7 @@ save_cap_normal_report <- function(data_file, col_name, n, lsl, usl,
   if (!is.na(Pp))  res_parts <- c(res_parts, sprintf('    {"label": "Pp",  "value": "%.4f"}', Pp))
   res_parts <- c(res_parts,   sprintf('    {"label": "Ppk", "value": "%.4f"}', Ppk))
   res_parts <- c(res_parts,   sprintf('    {"label": "Sigma Level", "value": "%.2f"}', sigma_level))
+  res_parts <- c(res_parts,   sprintf('    {"label": "Normality (Shapiro-Wilk)", "value": %s}', jvs(normality)))
   if (!is.na(ppm_total)) {
     ppm_detail <- c()
     if (!is.na(ppm_above)) ppm_detail <- c(ppm_detail, sprintf("%.1f above USL", ppm_above))
@@ -352,6 +358,21 @@ if (!is.na(usl) && !is.na(lsl)) {
   ppm_total <- ppm_below
 }
 
+# --- Normality (assumption of the indices and of the PPM estimate) ---
+# shapiro.test() needs 3 <= n <= 5000 and values that are not all equal
+sw_p <- NA_real_
+normality <- if (n > 5000) {
+  "not tested (limited to n <= 5000)"
+} else if (length(unique(x)) == 1) {
+  "not tested (all values are equal)"
+} else {
+  sw   <- shapiro.test(x)
+  sw_p <- sw$p.value
+  sprintf("W = %.4f, p = %.4f%s", sw$statistic, sw_p,
+          if (sw_p < 0.05) " (< 0.05): data not normal, do not rely on these indices" else "")
+}
+not_normal <- !is.na(sw_p) && sw_p < 0.05
+
 # --- Verdict ---
 verdict <- if (Cpk >= 1.67) {
   "EXCELLENT  (Cpk ≥ 1.67)"
@@ -399,10 +420,15 @@ cat(sprintf("  Sigma level:          %.2fσ\n", sigma_level))
 if (!is.na(ppm_total)) {
   cat(sprintf("  Est. PPM out-of-spec: %.1f\n", ppm_total))
 }
+cat(sprintf("  Normality (Shapiro-Wilk): %s\n", normality))
 cat("\n")
 
 cat("--- Verdict ---------------------------------------------------\n")
 cat(sprintf("  %s\n", verdict))
+if (not_normal) {
+  cat("  \u26a0 Warning: the data do not look normally distributed. Cpk, Ppk and the PPM\n")
+  cat("  estimate can be wrong. Look at the histogram and use jrc_cap_nonnormal.\n")
+}
 cat("=================================================================\n\n")
 
 cat("  Thresholds:\n")
@@ -503,7 +529,7 @@ if (want_report) {
     Cp, Cpk, Pp, Ppk, Cpm,
     sigma_level, ppm_total,
     ppm_above, ppm_below,
-    verdict, out_file
+    normality, verdict, out_file
   )
 }
 

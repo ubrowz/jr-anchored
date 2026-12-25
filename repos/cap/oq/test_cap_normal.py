@@ -58,6 +58,13 @@ Numeric correctness assertions (TC-CAP-N-014 to TC-CAP-N-018):
   TC-CAP-N-020  --report → JSON sidecar (*_data.json) written alongside HTML
   TC-CAP-N-021  JSON sidecar: report_type == "pv", verdict_pass is True for capable data
 
+Normality warning (TC-CAP-N-025 to TC-CAP-N-028):
+
+  TC-CAP-N-025  Skewed data -> W and p as in SciPy, warning in output
+  TC-CAP-N-026  Normal data -> p in output, no warning, verdict unchanged
+  TC-CAP-N-027  n > 5000 -> normality not tested, run completes
+  TC-CAP-N-028  --report -> normality result in the report
+
 Regression assertions (code review 2026-10):
 
   TC-CAP-N-022  Two missing/non-numeric rows → exit 0, rows reported as excluded (ids 3, 7), n = 23
@@ -72,9 +79,11 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
 
 import glob
 import os
+import re
 import pytest
 import subprocess
 import time
+import zipfile
 
 from conftest import PROJECT_ROOT, MODULE_ROOT, run, combined, data, extract_float, RSCRIPT_BIN
 
@@ -436,3 +445,48 @@ class TestCapNormalExcludedRows:
         assert r.returncode == 0, f"Expected exit 0:\n{out}"
         assert "2 row(s) excluded (missing or non-numeric value): 3, 7" in out, out
         assert "n = 23" in out, out
+
+
+class TestCapNormalNormality:
+
+    def test_tc_cap_n_025_warns_for_skewed_data(self):
+        """
+        TC-CAP-N-025:
+        The indices assume normal data. cap_nonnormal.csv is clearly skewed; the
+        output must warn and point to jrc_cap_nonnormal. W and p were calculated
+        independently with scipy.stats.shapiro (SciPy 1.15.3).
+        """
+        w, p = 0.81154, 0.000107
+        out = combined(run("jrc_cap_normal.R", data("cap_nonnormal.csv"), "value", "-", "20"))
+        m = re.search(r"Normality \(Shapiro-Wilk\): W = ([\d.]+), p = ([\d.]+)", out)
+        assert m and abs(float(m.group(1)) - w) < 2e-3 and abs(float(m.group(2)) - p) < 1e-3, out
+        assert "do not look normally distributed" in out and "jrc_cap_nonnormal" in out, out
+
+    def test_tc_cap_n_026_no_warning_for_normal_data(self):
+        """TC-CAP-N-026: p is shown for normal data, without a warning; the verdict is unchanged"""
+        out = combined(run("jrc_cap_normal.R", data("cap_normal_capable.csv"), "value", "9.75", "10.25"))
+        assert "p = 0.6860" in out and "do not look normally distributed" not in out, out
+        assert re.search(r"Cpk:\s+1\.5260", out) and "CAPABLE    (Cpk" in out, out
+
+    def test_tc_cap_n_027_normality_not_testable(self, tmp_path):
+        """TC-CAP-N-027: above 5000 values the test is skipped and the run completes"""
+        path = tmp_path / "large.csv"
+        path.write_text("id,value\n" + "".join(f"{i},{10 + (i * 7919 % 1000) / 1e4}\n" for i in range(1, 5002)), encoding="utf-8")
+        r = run("jrc_cap_normal.R", str(path), "value", "9", "11")
+        assert r.returncode == 0 and "not tested (limited to n <= 5000)" in combined(r), combined(r)
+
+    def test_tc_cap_n_028_normality_in_report(self):
+        """TC-CAP-N-028: the report carries the normality result"""
+        out = combined(run("jrc_cap_normal.R", data("cap_nonnormal.csv"), "value", "-", "20", "--report"))
+        # With the Validation Pack the HTML is converted to Word and removed
+        word = re.search(r"PV Report saved to: (.+\.docx)", out)
+        if word:
+            with zipfile.ZipFile(word.group(1).strip()) as z:
+                text = z.read("word/document.xml").decode("utf-8")
+        else:
+            page = re.search(r"PV Report \(HTML\) saved to: (.+\.html)", out)
+            assert page, out
+            with open(page.group(1).strip(), encoding="utf-8") as fh:
+                text = fh.read()
+        text = re.sub(r"<[^>]+>", "", text)
+        assert "Normality (Shapiro-Wilk)" in text and "W = 0.8115" in text and "data not normal" in text, out

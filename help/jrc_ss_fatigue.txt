@@ -31,7 +31,7 @@ Output:
        a sensitivity table for the Weibull shape parameter at +/- 0.5 around the
        assumed value.
 
-       For FDA design verification, f = 0 (zero failures) is the standard acceptance
+       In design verification, f = 0 (zero failures) is the usual acceptance
        criterion. f > 0 requires a pre-specified justification in the protocol.
 
 Example:

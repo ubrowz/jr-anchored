@@ -35,6 +35,12 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   Requirements, test cases and results are unchanged.
 - README: numbers of scripts, modules and OQ tests brought up to date.
 
+- `jrc_cap_normal`: tests whether the data are normally distributed (Shapiro-Wilk)
+  and warns when they are not. Before, skewed data gave a Cpk without any warning.
+  The indices and the verdict do not change.
+- Help texts of `jrc_cap_normal`, `jrc_ss_fatigue` and `jrc_verify_discrete`: "FDA"
+  as the source of common choices removed.
+
 ### Added
 
 - App: field for the stress acceleration factor when evaluating a reliability test.

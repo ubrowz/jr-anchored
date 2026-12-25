@@ -26,6 +26,9 @@ WHAT IT DOES
   Also estimates sigma level (Cpk * 3) and expected PPM out-of-specification
   under normality assumption.
 
+  Checks that assumption with a Shapiro-Wilk test. Below p = 0.05 the output
+  warns that the indices can be wrong; the verdict itself does not change.
+
   Outputs a histogram with normal curve overlay and specification limit lines
   to ~/Downloads/.
 
@@ -54,6 +57,7 @@ OUTPUT — TERMINAL
   Cp, Cpk, Cpm (where applicable)
   Pp, Ppk
   Sigma level and estimated PPM out-of-specification
+  Normality test (Shapiro-Wilk W and p), with a warning when p < 0.05
   Verdict: EXCELLENT / CAPABLE / MARGINAL / NOT CAPABLE
 
 OUTPUT — PNG
@@ -63,8 +67,8 @@ OUTPUT — PNG
 
 INTERPRETATION
   Cpk >= 1.67  → Excellent — world-class process
-  Cpk >= 1.33  → Capable   — typical FDA / ISO 13485 requirement for
-                             process validation. Corresponds to ~63 PPM.
+  Cpk >= 1.33  → Capable   — common criterion in industry for process
+                             validation; ISO 13485 and FDA name no number. Corresponds to ~63 PPM.
   Cpk >= 1.00  → Marginal  — process meets spec but has little margin.
                              Corresponds to ~2700 PPM.
   Cpk <  1.00  → Not capable — process routinely produces non-conformances.
