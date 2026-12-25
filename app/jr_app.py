@@ -103,16 +103,25 @@ def _csv_headers(path):
         return None
 
 
+_UNCHOSEN_COLUMNS: list[str] = []   # reset for every panel; blocks Run while not empty
+
+
 def _col_select(container, label, headers, default, key, help=None):
     """Column-name selector. When the uploaded file's headers are known, render a
-    dropdown of those headers (pre-selecting `default` if present); otherwise fall
-    back to a free-text box seeded with `default`. Returns the chosen column name.
+    dropdown of those headers (pre-selecting `default` if present, and nothing
+    otherwise: the user must then choose, so that the first column, often the row
+    numbers, is never analysed by accident); without headers fall back to a
+    free-text box seeded with `default`. Returns the chosen column name.
     The key is suffixed per mode so a text→dropdown switch on file upload does not
     collide on a single Streamlit widget key."""
     if headers:
-        idx = headers.index(default) if default in headers else 0
-        return container.selectbox(label, headers, index=idx,
-                                   key=f"{key}_sel", help=help)
+        idx = headers.index(default) if default in headers else None
+        chosen = container.selectbox(label, headers, index=idx,
+                                     key=f"{key}_sel", help=help,
+                                     placeholder="Choose a column")
+        if chosen is None:
+            _UNCHOSEN_COLUMNS.append(label)
+        return chosen
     return container.text_input(label, value=default, key=f"{key}_txt", help=help)
 
 if sys.platform == "win32":
@@ -141,8 +150,7 @@ CATALOGUE = {
             "script": "jrc_ss_discrete.R",
             "description": (
                 "Minimum sample size for discrete (pass/fail) design verification. "
-                "Uses the binomial tolerance interval method. Reports n for a range "
-                "of power and confidence combinations."
+                "Uses the exact binomial method. Reports n for 0 to 10 allowed failures."
             ),
             "param_type": "ss_discrete",
             "sample_data_dir": None,
@@ -175,7 +183,7 @@ CATALOGUE = {
             "description": (
                 "Minimum number of paired observations to demonstrate equivalence within "
                 "margin δ. Reports n for a range of power and confidence combinations. "
-                "Typically requires more samples than a difference test."
+                "Assumes that the true difference is zero."
             ),
             "param_type": "ss_power",
             "sample_data_dir": None,
@@ -197,8 +205,8 @@ CATALOGUE = {
             "script": "jrc_ss_attr_check.R",
             "description": (
                 "Checks whether a planned sample size N meets the tolerance interval "
-                "requirement for the given proportion and confidence. Reports the "
-                "achieved confidence for N."
+                "requirement for the given proportion and confidence. Reports PASS or "
+                "FAIL, and the margin in the k-factor."
             ),
             "param_type": "ss_attr_check",
             "sample_data_dir": COMM_DATA,
@@ -208,8 +216,8 @@ CATALOGUE = {
         "Sample Size — Continuous Achieved CI": {
             "script": "jrc_ss_attr_ci.R",
             "description": (
-                "Confidence level achieved by a completed continuous verification test "
-                "for a given proportion and specification. The reverse calculation for "
+                "Proportion within the specification that a completed continuous "
+                "verification test demonstrates, at a given confidence level. The reverse calculation for "
                 "jrc_ss_attr."
             ),
             "param_type": "ss_attr_ci",
@@ -736,14 +744,14 @@ CATALOGUE = {
             "description": (
                 "Process capability analysis for non-normally distributed data using the "
                 "**percentile method** (ISO 22514-2 / AIAG). Estimates process spread from "
-                "the 0.135th and 99.865th sample percentiles — equivalent to ±3σ boundaries "
+                "the 0.135th and 99.865th percentiles of a fitted distribution — equivalent to ±3σ boundaries "
                 "without assuming normality. Reports **Pp** and **Ppk**, observed non-conformance, "
                 "and Shapiro-Wilk advisory. Saves a histogram with KDE to `~/Downloads/`."
             ),
             "param_type": "capability",
             "has_report": True,
             "sample_data_dir": CAP_DATA,
-            "sample_prefix": "cap_nonnormal_",
+            "sample_prefix": "cap_nonnormal",
             "png_pattern": "*_jrc_cap_nonnormal.png",
         },
         "Capability Sixpack": {
@@ -796,7 +804,7 @@ CATALOGUE = {
                 "Calculates real-time shelf life from accelerated aging data using the "
                 "**Q10 method** (ASTM F1980). Given a Q10 factor, accelerated and real-time "
                 "temperatures, and the accelerated aging duration, computes the equivalent "
-                "real-time shelf life with confidence bounds."
+                "real-time shelf life, and shows how sensitive it is to the Q10 factor."
             ),
             "param_type": "shelf_q10",
             "has_report": True,
@@ -822,7 +830,7 @@ CATALOGUE = {
                 "Estimates shelf life by fitting a **linear degradation model** to "
                 "time-series stability data. Determines the time at which the one-sided "
                 "confidence bound on the predicted mean crosses the specification limit "
-                "(ICH Q1E method). Supports Box-Cox and log transforms for non-linear "
+                "(ICH Q1E method). Supports a log transform for non-linear "
                 "degradation. Saves a PNG and a model CSV for use with Shelf Life Extrapolate."
             ),
             "param_type": "shelf_linear",
@@ -850,7 +858,7 @@ CATALOGUE = {
                 "Projects a shelf life estimate to a new time point using the model CSV "
                 "produced by **Linear Degradation Model**. Reports the predicted value, "
                 "confidence bound, and PASS/FAIL verdict relative to the original spec limit. "
-                "Warns if projection exceeds 50% beyond the last observation (ICH Q1E)."
+                "Warns if projection exceeds 50% beyond the last observation."
             ),
             "param_type": "shelf_extrapolate",
             "has_report": True,
@@ -870,7 +878,7 @@ CATALOGUE = {
                 "(R at target life, confidence C), outputs the required number of test "
                 "units for k = 0 to 5 allowed failures.\n\n"
                 "Supports **Bogey/Binomial** mode (no Weibull shape assumption — "
-                "recommended for FDA design verification) and **Weibayes** mode "
+                "the usual choice for design verification) and **Weibayes** mode "
                 "(Weibull shape β provided — reduces n when an accelerated test is used).\n\n"
                 "Saves a bar chart PNG to `~/Downloads/`. Use **Evaluate Results** after "
                 "testing to obtain the statistical verdict."
@@ -1305,6 +1313,7 @@ needs_file = param_type not in NO_FILE_TYPES
 def render_script_panel(module_choice, script_choice, cfg, param_type,
                         *, heading="title"):
     needs_file = param_type not in NO_FILE_TYPES
+    _UNCHOSEN_COLUMNS.clear()
 
     # "title" (st.title, H1) for the standalone Scripts page; "section" (H2) when
     # nested under the Clinical hub's Analysis sub-tab, so it matches the Design
@@ -1895,9 +1904,14 @@ def render_script_panel(module_choice, script_choice, cfg, param_type,
         rdt_rel  = c1.text_input("Reliability R (e.g. 0.95)", value="0.95",  key=f"rel_{sk}")
         rdt_conf = c2.text_input("Confidence C (e.g. 0.90)",  value="0.90",  key=f"conf_{sk}")
         rdt_tl   = c3.text_input("Target life T",             value="5000",  key=f"tl_{sk}")
-        c4, _ = st.columns([1, 2])
+        c4, c5, _ = st.columns(3)
         rdt_beta = c4.text_input("Weibull β (leave blank = Binomial only)", value="", placeholder="e.g. 2.0",
                                  key=f"beta_{sk}")
+        rdt_af   = c5.text_input("Stress accel factor (default 1.0)", value="", placeholder="e.g. 2.0",
+                                 key=f"af_{sk}",
+                                 help="Only for a test under higher stress, where each hour or cycle counts "
+                                      "for more. If the units simply ran longer than the target life, leave "
+                                      "this blank: the times in your file already show it.")
 
     elif param_type == "verify_discrete":
         c1, c2, c3, c4 = st.columns(4)
@@ -1917,7 +1931,9 @@ def render_script_panel(module_choice, script_choice, cfg, param_type,
         c1, c2, c3, c4 = st.columns(4)
         sa_taccel = c1.text_input("Accelerated temp (°C)",       value="60",    key=f"taccel_{sk}")
         sa_treal  = c2.text_input("Real-time temp (°C)",         value="25",    key=f"treal_{sk}")
-        sa_ea     = c3.text_input("Activation energy Ea (kJ/mol)", value="83.0", key=f"ea_{sk}")
+        sa_ea     = c3.text_input("Activation energy Ea (kcal/mol)", value="15", key=f"eakcal_{sk}",
+                                  help="Typical range 10 to 25 kcal/mol. Do you have a value in "
+                                       "kJ/mol? Divide it by 4.184.")
         sa_time   = c4.text_input("Accelerated duration (e.g. months)", value="26",  key=f"time_{sk}")
 
     elif param_type == "shelf_linear":
@@ -1984,6 +2000,21 @@ def render_script_panel(module_choice, script_choice, cfg, param_type,
 
     if param_type == "bland_altman":
         run_disabled = (data_path is None) or (data_path2 is None)
+
+    if param_type == "shelf_arrhenius":
+        # The field was labelled kJ/mol up to v5.1.3; the script expects kcal/mol.
+        try:
+            _ea = float(sa_ea)
+        except ValueError:
+            _ea = None
+        if _ea is not None and _ea > 40:
+            run_disabled = True
+            st.error(f"An activation energy of {_ea:g} kcal/mol is far above the typical range "
+                     f"(10 to 25). Is this value in kJ/mol? Then enter {_ea / 4.184:.2f} instead.")
+
+    if needs_file and data_path is not None and _UNCHOSEN_COLUMNS:
+        run_disabled = True
+        st.info("Choose the column: " + ", ".join(_UNCHOSEN_COLUMNS) + ".")
 
     if param_type == "clin_coxph" and data_path is not None and not cox_covs:
         run_disabled = True
@@ -2191,6 +2222,7 @@ def render_script_panel(module_choice, script_choice, cfg, param_type,
                                  "--confidence",  rdt_conf.strip(),
                                  "--target_life", rdt_tl.strip()]
             if rdt_beta.strip(): cmd += ["--beta", rdt_beta.strip()]
+            if rdt_af.strip():   cmd += ["--accel_factor", rdt_af.strip()]
 
         elif param_type == "verify_discrete":
             cmd = BASH_PREFIX + [JRRUN, cfg["script"],

@@ -14,11 +14,31 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+- **App, Arrhenius accelerated aging: wrong unit (v3.8.2 to v5.1.3).** The field for
+  the activation energy said kJ/mol (default 83.0), but the calculation expects
+  kcal/mol, so a value in kJ/mol gave a far too high acceleration factor (71 kJ/mol
+  at 55 °C against 25 °C: 57,329 instead of about 14), with only a warning that the
+  value is outside the typical range. The field now asks for kcal/mol (default 15).
+  A value above 40 does not run, and the message gives the converted value. The
+  script itself and results from the command line in kcal/mol were correct. **If you
+  used this analysis in the app, check the unit in your report.**
+- App: when a file has no column with the usual name (`value`, `time`, `x`, ...), no
+  column is selected and you must choose one. Before, the first column was selected,
+  often the row numbers.
+- App: the example file for non-normal capability is offered again.
+- App: descriptions of nine analyses corrected to match what they do.
 - Validation plans and reports: the removed sections of 21 CFR Part 820 are
   replaced by 21 CFR Part 820 (QMSR) and ISO 13485:2016, and the FDA guidance on
   computer software assurance is cited in its final version of February 2026.
   Requirements, test cases and results are unchanged.
 - README: numbers of scripts, modules and OQ tests brought up to date.
+
+### Added
+
+- App: field for the stress acceleration factor when evaluating a reliability test.
+- OQ: `oq/test_app_fields.py` (TC-APP-001 to 007) checks labels, units, defaults and
+  column choice in the app. `oq/shared/app_panel.py` runs the app panels without a
+  browser.
 
 ---
 
