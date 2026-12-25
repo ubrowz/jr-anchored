@@ -26,6 +26,8 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   column is selected and you must choose one. Before, the first column was selected,
   often the row numbers.
 - App: the example file for non-normal capability is offered again.
+- App on Windows: uploading your own curve config with a data file no longer stops
+  the app.
 - App: descriptions of nine analyses corrected to match what they do.
 - Validation plans and reports: the removed sections of 21 CFR Part 820 are
   replaced by 21 CFR Part 820 (QMSR) and ISO 13485:2016, and the FDA guidance on
@@ -36,7 +38,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Added
 
 - App: field for the stress acceleration factor when evaluating a reliability test.
-- OQ: `oq/test_app_fields.py` (TC-APP-001 to 007) checks labels, units, defaults and
+- OQ: `oq/test_app_fields.py` (TC-APP-001 to 008) checks labels, units, defaults and
   column choice in the app. `oq/shared/app_panel.py` runs the app panels without a
   browser.
 

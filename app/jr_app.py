@@ -106,6 +106,15 @@ def _csv_headers(path):
 _UNCHOSEN_COLUMNS: list[str] = []   # reset for every panel; blocks Run while not empty
 
 
+def _set_curve_data_file(cfg_text: str, path: str) -> str:
+    """Point the `file` key of a curve config at `path`.
+
+    The replacement is a function: a Windows path (C:\\Users\\...) in a replacement
+    string is read as an escape sequence and stops the app.
+    """
+    return re.sub(r"(?m)^(\s*file\s*=\s*).*$", lambda m: m.group(1) + path, cfg_text)
+
+
 def _col_select(container, label, headers, default, key, help=None):
     """Column-name selector. When the uploaded file's headers are known, render a
     dropdown of those headers (pre-selecting `default` if present, and nothing
@@ -1414,9 +1423,7 @@ def render_script_panel(module_choice, script_choice, cfg, param_type,
                     csv_tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".csv")
                     csv_tmp.write(uploaded_csv.getvalue()); csv_tmp.close()
                     tmp_path2 = csv_tmp.name
-                    cfg_text = re.sub(
-                        r"(?m)^(\s*file\s*=\s*).*$", r"\g<1>" + csv_tmp.name, cfg_text
-                    )
+                    cfg_text = _set_curve_data_file(cfg_text, csv_tmp.name)
                 else:
                     st.warning("Upload the matching data CSV so the config can find it.")
                 cfg_dest = os.path.join(DOWNLOADS, uploaded_cfg.name)

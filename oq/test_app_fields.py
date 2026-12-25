@@ -24,7 +24,11 @@ from round_trip import printed  # noqa: E402
 def panel():
     saved = {k: v for k, v in sys.modules.items() if k.split(".")[0] == "streamlit"}
     app, ctl = app_panel.load()
-    yield lambda script, values=None, samples=(): app_panel.command(app, ctl, script, values, samples)
+
+    def ask(script, values=None, samples=()):
+        return app_panel.command(app, ctl, script, values, samples)
+    ask.app = app
+    yield ask
     for k in [k for k in sys.modules if k.split(".")[0] == "streamlit"]:
         del sys.modules[k]
     sys.modules.update(saved)
@@ -80,6 +84,13 @@ def test_tc_app_005_acceleration_factor_at_verification(panel):
     args, fields, _ = panel("jrc_rdt_verify.R", {label: "2.0"}, samples=sample)
     assert label in fields and args[args.index("--accel_factor") + 1] == "2.0"
     assert "--accel_factor" not in panel("jrc_rdt_verify.R", samples=sample)[0]
+
+
+def test_tc_app_008_curve_config_with_windows_path(panel):
+    """TC-APP-008: an uploaded curve config accepts a data file with a Windows path"""
+    path = r"C:\Users\Name\AppData\Local\Temp\tmp1.csv"
+    text = "[data]\nfile   = old.csv\nx_col = x\n[output]\nplot_file = p.pdf\n"
+    assert panel.app._set_curve_data_file(text, path) == text.replace("old.csv", path)
 
 
 @pytest.mark.parametrize("script", [
