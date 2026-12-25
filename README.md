@@ -33,14 +33,14 @@ It spans **12 analysis modules** with **1169 automated OQ tests**, and is design
 
 ## Requirements
 
-**macOS (Apple Silicon or Intel)**
+**macOS (Apple Silicon; Intel Macs are not supported)**
 - [R](https://cran.r-project.org/bin/macosx/) — version specified in `admin/r_version.txt`
 - [Python](https://www.python.org/downloads/macos/) — version specified in `admin/python_version.txt`
 
 **Windows 10/11**
 - [R for Windows](https://cran.r-project.org/bin/windows/base/) — version specified in `admin/r_version.txt`
 - [Python for Windows](https://www.python.org/downloads/windows/) — version specified in `admin/python_version.txt`
-- [Git for Windows](https://git-scm.com/download/win) — **administrators only**, provides Git Bash for the one-time setup; end users running the GUI do not need it
+- [Git for Windows](https://git-scm.com/download/win) — provides Git Bash, which runs every analysis; needed on **every** Windows computer, in the standard folder
 
 **File sharing** (choose one)
 - **Dropbox** — a shared Dropbox folder; no server or IT infrastructure required
@@ -200,7 +200,7 @@ jr-anchored/
 │   └── jr_uninstall                 ← remove local environment components
 │
 ├── app/
-│   └── jr_app.py                    ← Streamlit GUI (all 56 scripts + Admin tab)
+│   └── jr_app.py                    ← Streamlit GUI (all analyses + Admin tab)
 │
 ├── JR Anchored.app                  ← macOS app bundle with anchor icon (Dock-ready)
 ├── JR Anchored.bat                  ← Windows launcher

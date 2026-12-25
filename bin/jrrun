@@ -167,10 +167,11 @@ if [[ ! -f "$ADMIN_HOME/project_integrity.sha256" ]]; then
   exit 1
 fi
 echo "🔎 Verifying project integrity..."
-if ! shasum -a 256 -c "$ADMIN_HOME/project_integrity.sha256" >/dev/null 2>&1; then
+if ! _check="$(shasum -a 256 -c "$ADMIN_HOME/project_integrity.sha256" 2>/dev/null)"; then
   echo ""
   echo "❌ PROJECT INTEGRITY CHECK FAILED"
-  echo "   One or more files were modified. Contact admin."
+  echo "   One or more files were modified or are missing. Contact admin."
+  grep -v ': OK$' <<< "$_check" | head -10 | sed 's/^/   /' || true
   echo ""
   exit 1
 fi

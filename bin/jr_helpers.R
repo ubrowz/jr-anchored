@@ -225,7 +225,7 @@ jr_require_report_template <- function(template, log_files = character(0)) {
   message(paste0("   The installer copies ", template, " into:"))
   message(paste0("     ", dirname(jr_report_template_path(template))))
   message("")
-  message("   Contact dwylup.com to obtain the JR Anchored Validation Pack.")
+  message("   It is a free download: https://www.dwylup.com/validation_pack.html")
   message("")
   if (length(log_files) > 0) jr_log_output_hashes(log_files)
   quit(save = "no", status = 1)

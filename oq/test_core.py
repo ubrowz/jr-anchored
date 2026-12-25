@@ -133,7 +133,7 @@ class TestCoreOQ:
         """
         TC-CORE-OQ-003 (OQ-09):
         jrrun detects that a tracked file has been tampered with, exits
-        non-zero, and emits an integrity failure message.
+        non-zero, and emits an integrity failure message that names the file.
 
         One byte is appended to bin/jrrun (changing its SHA256) and restored
         unconditionally in the finally block regardless of test outcome.
@@ -150,6 +150,7 @@ class TestCoreOQ:
                 "Expected non-zero exit when a tracked file is tampered"
             assert any(kw in out.upper() for kw in ("INTEGRITY", "FAILED", "CHECK")), \
                 f"Expected integrity failure message in output:\n{out}"
+            assert "bin/jrrun: FAILED" in out, f"The changed file is not named:\n{out}"
         finally:
             with open(target, "wb") as fh:
                 fh.write(original)

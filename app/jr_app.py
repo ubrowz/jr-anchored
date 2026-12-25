@@ -1175,7 +1175,7 @@ st.set_page_config(
 # Idle watchdog — shut the server down when the last browser tab disconnects.
 #
 # Streamlit never exits on its own when the browser goes away, so without
-# this, closing the tab (instead of using the Close GUI button) leaves an
+# this, closing the tab (instead of using the Close app button) leaves an
 # orphaned server holding a port until the next reboot.
 # ---------------------------------------------------------------------------
 
@@ -1283,6 +1283,13 @@ if not _register_offer_dismissed():
 PAGE_SCRIPTS = "📜  Scripts"
 PAGE_AI      = "🤖  AI Validation"   # dom module: app/dom_domain.py
 
+if sys.platform == "win32" and not os.path.isfile(_BASH):
+    st.error(
+        "**Git for Windows is missing.** Every analysis needs it. Install it from "
+        "[git-scm.com](https://git-scm.com/download/win) in its standard folder "
+        "(C:\\Program Files\\Git), then restart the app."
+    )
+
 page = st.sidebar.radio(
     "Navigation",
     [PAGE_SCRIPTS, "🧪  Clinical", PAGE_AI, "⚙  Settings", "🔧  Admin"],
@@ -1293,7 +1300,7 @@ st.sidebar.markdown("---")
 if page == PAGE_SCRIPTS:
     module_choice = st.sidebar.selectbox("Module", list(CATALOGUE.keys()))
     scripts_in_module = CATALOGUE[module_choice]
-    script_choice = st.sidebar.selectbox("Script", list(scripts_in_module.keys()))
+    script_choice = st.sidebar.selectbox("Analysis", list(scripts_in_module.keys()))
     cfg = scripts_in_module[script_choice]
     param_type = cfg["param_type"]
 else:
@@ -1984,18 +1991,19 @@ def render_script_panel(module_choice, script_choice, cfg, param_type,
         _pack_installed = os.path.isfile(os.path.join(PROJECT_ROOT, "pack", "jr_pack.py"))
         if _pack_installed:
             want_report = st.checkbox(
-                "📄  Generate Word report (--report)",
+                "📄  Generate Word report",
                 key=f"report_{sk}",
             )
         else:
             st.checkbox(
-                "📄  Generate Word report (--report)",
+                "📄  Generate Word report",
                 value=False, disabled=True,
                 key=f"report_{sk}",
             )
             st.caption(
                 "Validation Pack not installed — Word reports are unavailable. "
-                "Visit [dwylup.com](https://www.dwylup.com) for details."
+                "It is a free download: "
+                "[dwylup.com](https://www.dwylup.com/validation_pack.html)."
             )
 
     # ---------------------------------------------------------------------------
@@ -2348,7 +2356,7 @@ def render_script_panel(module_choice, script_choice, cfg, param_type,
             st.warning("Upload a CSV file or select sample data to enable the Run button.")
 
 st.sidebar.markdown("---")
-if st.sidebar.button("⏹  Close GUI", use_container_width=True):
+if st.sidebar.button("⏹  Close app", use_container_width=True):
     import threading
     # Hide Streamlit's "Connection error" modal before the server dies.
     # The CSS lands in the browser's CSSOM in this render batch; the modal
@@ -2464,10 +2472,10 @@ if page == "⚙  Settings":
     if not pack_available:
         st.info(
             "The **Validation Pack** is not installed on this machine.  \n"
-            "It is a paid add-on that enables Word report generation for design "
-            "verification and process validation. If you have purchased it, ask "
-            "your administrator to install it. If you are not a Validation Pack "
-            "user, no action is needed here."
+            "It is a free download that adds Word reports for design verification "
+            "and process validation: "
+            "[dwylup.com](https://www.dwylup.com/validation_pack.html). Ask your "
+            "administrator to install it. You can use all analyses without it."
         )
     else:
         with open(PACK_CONFIG, encoding="utf-8") as _f:
@@ -2853,7 +2861,7 @@ if page == "🔧  Admin":
         "the integrity file, runs IQ validation, and adds scripts to PATH. Run once "
         "on a new machine."
     )
-    if st.button("▶  admin_setup --rebuild", key="btn_setup_rebuild", use_container_width=True):
+    if st.button("▶  Start setup (admin_setup --rebuild)", key="btn_setup_rebuild", use_container_width=True):
         _run_admin_long("admin_setup --rebuild", [os.path.join(ADMIN_DIR, "admin_setup"), "--rebuild"])
 
     st.markdown("**Rebuild a single environment**")
@@ -3048,7 +3056,8 @@ if page == "🔧  Admin":
                 )
     elif not _pack_installed:
         st.info(
-            "To install the Validation Pack, place the three files you received "
+            "To install the free Validation Pack, download it from "
+            "[dwylup.com](https://www.dwylup.com/validation_pack.html), place the three files "
             "(`jr-anchored-pack-<date>.zip`, its `.sha256`, and `install_pack.sh`) in the "
             "JR Anchored root folder, then return to this page — an install button will appear."
         )

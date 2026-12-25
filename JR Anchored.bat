@@ -7,7 +7,7 @@ rem  Double-click to open the graphical interface in your default browser.
 rem  Close this window to stop.
 rem
 rem  Requirements: R and Python installed (versions specified by your
-rem  administrator). No Git for Windows required.
+rem  administrator). Git for Windows is required.
 rem ---------------------------------------------------------------------------
 
 rem --- Project root (filled in by admin during Export Configured App)

@@ -155,8 +155,9 @@ The R binary type is `win.binary`, and those binaries are downloaded from CRAN
 directly rather than via miniCRAN, for the same reason as the macOS flavours
 above.
 
-Windows end users who only need the GUI do not need Git for Windows at all —
-the administrator exports a pre-configured app bundle for them.
+Every Windows computer needs Git for Windows, also when only the app is used:
+the app runs each analysis through `C:\Program Files\Git\bin\bash.exe`. End users
+do not have to do the setup; the administrator exports a pre-configured app for them.
 
 ---
 

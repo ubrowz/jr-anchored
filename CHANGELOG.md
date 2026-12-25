@@ -44,6 +44,12 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - App: the example file for non-normal capability is offered again.
 - App on Windows: uploading your own curve config with a data file no longer stops
   the app.
+- App on Windows: a clear message when Git for Windows is missing. Every Windows
+  computer needs it, not only the administrator's; README and `docs/PLATFORMS.md`
+  said otherwise. README also no longer says that Intel Macs are supported.
+- When the integrity check fails, the message now names the changed files (up to 10).
+- App and messages: the Validation Pack is a free download, not a paid add-on. Clearer
+  labels: "Analysis", "Close app", "Start setup", "Generate Word report".
 - App: descriptions of nine analyses corrected to match what they do.
 - Validation plans and reports: the removed sections of 21 CFR Part 820 are
   replaced by 21 CFR Part 820 (QMSR) and ISO 13485:2016, and the FDA guidance on
