@@ -66,8 +66,9 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - App: descriptions of nine analyses corrected to match what they do.
 - Validation plans and reports: the removed sections of 21 CFR Part 820 are
   replaced by 21 CFR Part 820 (QMSR) and ISO 13485:2016, and the FDA guidance on
-  computer software assurance is cited in its final version of February 2026.
-  Requirements, test cases and results are unchanged.
+  computer software assurance is cited in its final version of February 2026. The new
+  test cases are listed in Annex A, now 1234 in total, all passed. The guide for
+  experiments and the capability and correlation manuals are corrected too.
 - README: numbers of scripts, modules and OQ tests brought up to date.
 
 - `jrc_cap_normal`: tests whether the data are normally distributed (Shapiro-Wilk)
