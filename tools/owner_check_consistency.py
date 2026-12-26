@@ -376,7 +376,6 @@ OQ_COVERED = [
     r"^oq/", r"^repos/[^/]+/oq/",
     r"^wrapper/", r"^repos/[^/]+/wrapper/",
     r"^bin/",
-    r"^app/", r"^admin/streamlit_version\.txt$",       # tested by TC-APP-* since v5.1.4
     r"^admin/R_requirements\.txt$",
     r"^admin/python_requirements\.txt$",
     r"^admin/renv\.lock$",
@@ -384,6 +383,10 @@ OQ_COVERED = [
     r"^admin/admin_oq",
     r"^repos/[^/]+/admin_[^/]*_oq$",
 ]
+
+# The app counts from the release that tests it (TC-APP-*, v5.1.4).
+APP_COVERED = [r"^app/", r"^admin/streamlit_version\.txt$"]
+APP_TEST = "oq/test_app_fields.py"
 
 EVIDENCE_GLOBS = {
     "core":       "oq_execution_*.txt",
@@ -412,7 +415,9 @@ def _oq_covered_diff(sha_a, sha_b):
     if code != 0:
         return None
     changed = [l for l in out.splitlines() if l.strip()]
-    return [f for f in changed if any(re.search(p, f) for p in OQ_COVERED)]
+    has_app_test = any(_git("cat-file", "-e", f"{sha}:{APP_TEST}")[0] == 0 for sha in (sha_a, sha_b))
+    covered = OQ_COVERED + (APP_COVERED if has_app_test else [])
+    return [f for f in changed if any(re.search(p, f) for p in covered)]
 
 
 def _parse_evidence(path):
