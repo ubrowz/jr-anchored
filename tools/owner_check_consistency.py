@@ -325,9 +325,9 @@ def check_claims(tag_sha=None):
     ahead_of_release = dirty or (tag_sha is not None and head_sha != tag_sha)
     report = warn if ahead_of_release else fail
 
-    claimed_scripts = stats.get("Validated scripts")
+    claimed_scripts = stats.get("Validated analyses") or stats.get("Validated scripts")
     if claimed_scripts is None:
-        warn("could not parse 'Validated scripts' stat from homepage")
+        warn("could not parse 'Validated analyses' stat from homepage")
     elif claimed_scripts == str(n_scripts):
         ok(f"homepage claims {claimed_scripts} validated scripts — repo has {n_scripts}")
     else:
@@ -343,7 +343,11 @@ def check_claims(tag_sha=None):
 
     claimed_modules = stats.get("Modules")
     code, mod_body = fetch(f"{SITE}/modules.html")
-    n_modules = len(re.findall(r'class="module-title"', mod_body)) if code == 200 else None
+    # Old page: one title per module. New page (2027 design): one topic per module,
+    # where "data" and "prepare" are further parts of the Core module.
+    n_modules = (len(re.findall(r'class="module-title"', mod_body))
+                 or len(set(re.findall(r'<section class="topic" id="([^"]+)"', mod_body))
+                        - {"data", "prepare"})) if code == 200 else None
     if claimed_modules is None or n_modules is None:
         warn("could not compare module counts (homepage stat or modules.html missing)")
     elif claimed_modules == str(n_modules):
