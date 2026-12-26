@@ -149,6 +149,11 @@ iter           <- 0
 repeat {
   if (length(x_grubbs) < 6) break
   if (iter >= MAX_OUTLIERS) break
+  if (jr_is_rounding(sum((x_grubbs - mean(x_grubbs))^2), x_grubbs)) {
+    jr_say(sprintf("    All %s values are equal: no further test.",
+                   if (iter > 0) paste("remaining", length(x_grubbs)) else length(x_grubbs)))
+    break
+  }
 
   # two.sided = TRUE: the candidate is the most extreme value in EITHER
   # direction, so the p-value must be two-sided for alpha = 0.05 to hold

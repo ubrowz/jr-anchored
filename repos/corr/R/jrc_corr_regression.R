@@ -7,7 +7,7 @@
 #
 # Usage: jrc_corr_regression <data.csv> [--xcol x] [--ycol y] [--conf 0.95]
 #
-# Version: 1.2
+# Version: 1.3
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -94,6 +94,11 @@ y <- y_raw[valid_idx]
 
 if (length(x) < 3) {
   stop(paste("\u274c Need at least 3 complete observations. Found:", length(x)))
+}
+for (nm in c("x", "y")) {
+  if (length(unique(get(nm))) == 1) {
+    stop(paste0("\u274c All values in column '", if (nm == "x") xcol else ycol, "' are equal: there is no relation to test."))
+  }
 }
 
 # ---------------------------------------------------------------------------

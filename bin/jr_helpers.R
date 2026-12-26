@@ -204,7 +204,7 @@ jr_html_escape <- function(s) {
 }
 
 jr_json_num <- function(x, fmt = "%.6g") {
-  if (is.null(x) || (length(x) == 1L && is.na(x))) "null" else sprintf(fmt, as.numeric(x))
+  if (is.null(x) || (length(x) == 1L && !is.finite(suppressWarnings(as.numeric(x))))) "null" else sprintf(fmt, as.numeric(x))
 }
 
 jr_json_bool <- function(x) if (isTRUE(x)) "true" else "false"
@@ -314,6 +314,16 @@ jr_save_titled_png <- function(out_file, title, plots, nrow = 1, ncol = 1,
 # they asked for. args: what is left after removing flags without a value
 # (--report); n_max: number of positional arguments, optional ones included;
 # value_flags: options that are followed by a value.
+# TRUE if a sum of squares is only rounding noise of the data y: a relative
+# difference below 1e-10, far finer than any measurement. Equal readings such as
+# 20.3, 20.3, 20.3 can leave about 1e-30 instead of 0, and a test against that
+# "variation" makes everything significant.
+jr_is_rounding <- function(ss, y) isTRUE(ss <= 1e-20 * sum(as.numeric(y)^2))
+
+# F ratio with its limits: 0 if there is nothing to test, Inf if there is a
+# difference and no variation at all to compare it with.
+jr_f_ratio <- function(ms, ms_error) if (isTRUE(ms == 0)) 0 else ms / ms_error
+
 jr_check_args <- function(args, n_max, value_flags = character(0)) {
   i <- 1L
   n <- 0L

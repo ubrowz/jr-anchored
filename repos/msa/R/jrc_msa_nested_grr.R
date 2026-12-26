@@ -21,7 +21,7 @@
 #   --tolerance <value>  Optional. Process tolerance (USL - LSL).
 #                        When supplied, %GRR vs tolerance is also reported.
 #
-# Version: 1.2
+# Version: 1.3
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -126,9 +126,14 @@ operators <- sort(unique(dat$operator))
 dat$operator_f <- factor(dat$operator)
 dat$part_f     <- factor(paste(dat$operator, dat$part, sep = ":"))  # globally unique part IDs
 
+if (jr_is_rounding(sum((dat$value - mean(dat$value))^2), dat$value)) {
+  stop("\u274c All readings are equal: the gauge shows no difference between the parts, so %GRR cannot be calculated. Use parts that cover the process range, or a gauge with a finer resolution.")
+}
 fit     <- aov(value ~ operator_f / part_f, data = dat)
 aov_tbl <- summary(fit)[[1]]
 rownames(aov_tbl) <- trimws(rownames(aov_tbl))
+noise <- vapply(aov_tbl[["Sum Sq"]], jr_is_rounding, logical(1), y = dat$value)
+aov_tbl[noise, c("Sum Sq", "Mean Sq")] <- 0
 
 # Row names: "operator_f", "operator_f:part_f", "Residuals"
 MS_O <- aov_tbl["operator_f",             "Mean Sq"]
@@ -143,9 +148,9 @@ df_e <- aov_tbl["Residuals",              "Df"]
 # Operator against Part(Operator), since E[MS_O] contains the part variance
 # (see the expected mean squares below). aov() tests everything against the
 # residual, which overstates the Operator F (code review 2026-10, MSA-02).
-F_P  <- aov_tbl["operator_f:part_f",      "F value"]
-p_P  <- aov_tbl["operator_f:part_f",      "Pr(>F)"]
-F_O  <- MS_O / MS_P
+F_P  <- jr_f_ratio(MS_P, MS_e)
+p_P  <- stats::pf(F_P, df_P, df_e, lower.tail = FALSE)
+F_O  <- jr_f_ratio(MS_O, MS_P)
 p_O  <- stats::pf(F_O, df_O, df_P, lower.tail = FALSE)
 
 # ---------------------------------------------------------------------------

@@ -146,6 +146,13 @@ diffs <- x2 - x1           # difference: method2 - method1
 bias    <- mean(diffs)
 sd_diff <- sd(diffs)
 
+# Equal differences leave rounding noise instead of 0
+if (jr_is_rounding(sum((diffs - bias)^2), c(x1, x2))) {
+  sd_diff <- 0
+  if (jr_is_rounding(N * bias^2, c(x1, x2))) bias <- 0
+  diffs   <- rep(bias, N)
+}
+
 # Limits of Agreement
 loa_upper <- bias + 1.96 * sd_diff
 loa_lower <- bias - 1.96 * sd_diff
@@ -165,9 +172,13 @@ loa_lower_lo  <- loa_lower - t_crit * se_loa
 loa_lower_hi  <- loa_lower + t_crit * se_loa
 
 # Proportional bias test: Pearson correlation of differences vs means
-prop_test  <- cor.test(means, diffs, method = "pearson")
-prop_r     <- prop_test$estimate
-prop_p     <- prop_test$p.value
+prop_r     <- NA_real_
+prop_p     <- NA_real_
+if (sd_diff > 0 && !jr_is_rounding(sum((means - mean(means))^2), means)) {
+  prop_test  <- cor.test(means, diffs, method = "pearson")
+  prop_r     <- prop_test$estimate
+  prop_p     <- prop_test$p.value
+}
 
 # ---------------------------------------------------------------------------
 # Main output
@@ -210,9 +221,11 @@ if (bias_ci_lo <= 0 && bias_ci_hi >= 0) {
 
 jr_say(" ")
 jr_say("   Proportional Bias Test (Pearson correlation, differences vs means):")
-jr_say(paste("   r =", round(prop_r, 4), "  p =", round(prop_p, 4)))
+if (!is.na(prop_p)) jr_say(paste("   r =", round(prop_r, 4), "  p =", round(prop_p, 4)))
 
-if (prop_p < 0.05) {
+if (is.na(prop_p)) {
+  jr_say(paste0("   Not tested: all ", if (sd_diff == 0) "differences" else "means", " are equal."))
+} else if (prop_p < 0.05) {
   jr_say("⚠️  Proportional bias detected (p < 0.05).")
   jr_say("   Agreement between methods depends on the magnitude of the measurement.")
   jr_say("   The Limits of Agreement may not be constant across the measurement range.")
@@ -279,7 +292,8 @@ p <- ggplot(df_plot, aes(x = means, y = diffs)) +
     subtitle = sprintf(
       "N = %d  |  Bias = %.4g  |  LoA = [%.4g, %.4g]  |  Proportional bias: %s",
       N, bias, loa_lower, loa_upper,
-      if (prop_p < 0.05) sprintf("r=%.3f, p=%.3f (significant)", prop_r, prop_p)
+      if (is.na(prop_p)) "not tested"
+      else if (prop_p < 0.05) sprintf("r=%.3f, p=%.3f (significant)", prop_r, prop_p)
       else               sprintf("r=%.3f, p=%.3f (NS)", prop_r, prop_p)
     ),
     x = sprintf("Mean of %s and %s", input_col1, input_col2),

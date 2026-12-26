@@ -38,6 +38,19 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   did. The app was not affected, because it fills in the options itself. **If a
   command of yours now stops, check whether an earlier result used the option you
   intended.** One test per analysis was added.
+- **Data without any variation, for example from a coarse gauge (up to v5.1.3).** Equal
+  readings left rounding noise, and some analyses tested against that noise:
+  - `jrc_outliers`: with one real outlier among otherwise equal values, up to two normal
+    values were flagged too. **Check an earlier result if most of your values were equal.**
+  - `jrc_shelf_life_poolability` and `jrc_shelf_life_linear`: batches with equal, exactly
+    straight data could get "DO NOT POOL". They are now pooled.
+  - `jrc_corr_regression`: a column with only equal values could be called significant.
+    Regression, Pearson, Spearman and `jrc_clinical_ancova` now stop with a message.
+  - `jrc_msa_gauge_rr` and `jrc_msa_nested_grr`: stop with a message when all readings are
+    equal; no more meaningless F values and numbers of distinct categories.
+  - `jrc_bland_altman`: identical methods no longer stop the run with an R error.
+  - `jrc_doe_analyse`: replicates that are all equal are not used as an error estimate;
+    the report says so and uses Lenth's method.
 - App: when a file has no column with the usual name (`value`, `time`, `x`, ...), no
   column is selected and you must choose one. Before, the first column was selected,
   often the row numbers.

@@ -7,7 +7,7 @@
 #
 # Usage: jrc_corr_spearman <data.csv> [--xcol x] [--ycol y]
 #
-# Version: 1.1
+# Version: 1.2
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -87,6 +87,11 @@ y <- y_raw[valid_idx]
 
 if (length(x) < 3) {
   stop(paste("\u274c Need at least 3 complete observations. Found:", length(x)))
+}
+for (nm in c("x", "y")) {
+  if (length(unique(get(nm))) == 1) {
+    stop(paste0("\u274c All values in column '", if (nm == "x") xcol else ycol, "' are equal: there is no relation to test."))
+  }
 }
 
 # ---------------------------------------------------------------------------

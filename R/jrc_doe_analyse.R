@@ -356,14 +356,19 @@ fit <- tryCatch(
   ))
 )
 
+# Equal repeats (for example a coarse gauge) leave only rounding noise as the
+# residual. That is no error estimate: every effect would look significant.
+no_variation <- fit$df.residual > 0 && jr_is_rounding(sum(stats::residuals(fit)^2), fit_data[[response_name]])
+quiet        <- if (no_variation) suppressWarnings else identity
+
 anova_table <- tryCatch(
-  anova(fit),
+  quiet(anova(fit)),
   error = function(e) stop(paste0("\u274c ANOVA could not be computed: ", e$message))
 )
 
-fit_summary <- summary(fit)
+fit_summary <- quiet(summary(fit))
 r_squared   <- fit_summary$r.squared
-sigma_resid <- fit_summary$sigma
+sigma_resid <- if (no_variation) 0 else fit_summary$sigma
 
 # Standardised effects = t-values (coefficient / its standard error), as in
 # the Minitab Pareto chart; terms that lm() could not estimate are dropped.
@@ -372,35 +377,40 @@ coef_tab    <- coef_tab[!gsub("`", "", rownames(coef_tab)) %in% c("(Intercept)",
 std_effects <- coef_tab[, "t value"]
 names(std_effects) <- rownames(coef_tab)
 df_resid_fit <- fit$df.residual
-t_crit_pareto <- if (df_resid_fit > 0) qt(0.975, df = df_resid_fit) else NA_real_
-pareto_label  <- if (df_resid_fit > 0) sprintf("t(0.975, %d) = %.3f", df_resid_fit, t_crit_pareto) else ""
+has_error     <- df_resid_fit > 0 && !no_variation
+t_crit_pareto <- if (has_error) qt(0.975, df = df_resid_fit) else NA_real_
+pareto_label  <- if (has_error) sprintf("t(0.975, %d) = %.3f", df_resid_fit, t_crit_pareto) else ""
 use_lenth     <- FALSE
 
-# Saturated model (no residual df, e.g. an unreplicated 2^2 with interaction):
+# No error estimate: a saturated model (no residual df, e.g. an unreplicated 2^2
+# with interaction) or repeats that are all equal.
 # t-values and ANOVA p-values do not exist. Effects are judged with Lenth's
 # pseudo standard error, as Minitab does for unreplicated 2-level designs:
 #   s0 = 1.5 median|c|, PSE = 1.5 median(|c| : |c| < 2.5 s0),
 #   standardised effect = c / PSE, critical value t(0.975, m/3), m = #effects.
 # Code review 2026-10, COR-03.
-if (df_resid_fit == 0) {
+if (!has_error) {
+  why <- if (no_variation) "The repeated runs show no variation at all, so there is no error estimate"
+         else "No residual degrees of freedom (saturated model)"
   cf  <- stats::coef(fit)
   cf  <- cf[!gsub("`", "", names(cf)) %in% c("(Intercept)", CURV) & !is.na(cf)]
   s0  <- 1.5 * stats::median(abs(cf))
   pse <- 1.5 * stats::median(abs(cf)[abs(cf) < 2.5 * s0])
-  if (length(cf) >= 2 && is.finite(pse) && pse > 0) {
+  if (length(cf) >= 2 && is.finite(pse) && !jr_is_rounding(pse^2, fit_data[[response_name]])) {
     use_lenth     <- TRUE
     std_effects   <- cf / pse
     t_crit_pareto <- qt(0.975, df = length(cf) / 3)
     pareto_label  <- sprintf("Lenth ME: t(0.975, %.1f) = %.3f", length(cf) / 3, t_crit_pareto)
     model_notes   <- c(model_notes, paste0(
-      "No residual degrees of freedom (saturated model): ANOVA F and p-values cannot be ",
+      why, ": ANOVA F and p-values cannot be ",
       "computed. Effects are judged with Lenth's pseudo standard error (PSE = ",
       signif(pse, 4), "); significant = |coefficient / PSE| > t(0.975, m/3)."))
   } else {
     std_effects   <- cf * NA_real_
     model_notes   <- c(model_notes, paste0(
-      "No residual degrees of freedom (saturated model) and Lenth's pseudo standard error ",
-      "is zero or undefined: no significance can be assessed. Add replicates, or at least two centre points."))
+      why, ", and Lenth's pseudo standard error ",
+      "is zero or undefined: no significance can be assessed. ",
+      if (no_variation) "Use a measurement with a finer resolution." else "Add replicates, or at least two centre points."))
   }
 }
 std_effects_abs <- abs(std_effects)
@@ -412,6 +422,11 @@ anova_df         <- as.data.frame(anova_table)
 is_curv          <- gsub("`", "", rownames(anova_df)) == CURV
 is_res           <- rownames(anova_df) == "Residuals"
 anova_df         <- anova_df[c(which(!is_curv & !is_res), which(is_curv), which(is_res)), , drop = FALSE]
+if (no_variation) {
+  anova_df[["F value"]] <- NA_real_
+  anova_df[["Pr(>F)"]]  <- NA_real_
+  anova_df[nrow(anova_df), c("Sum Sq", "Mean Sq")] <- 0
+}
 anova_terms      <- rownames(anova_df)
 curv_row         <- gsub("`", "", anova_terms) == CURV
 anova_terms[curv_row] <- "Curvature (centre points)"
@@ -437,7 +452,7 @@ if (n_centre > 0) {
 
   # Residual MS of the model (replicated runs, centre points, unfitted interactions)
   resid_row <- anova_df[anova_terms == "Residuals", , drop = FALSE]
-  ms_resid  <- if (nrow(resid_row) > 0 && resid_row[["Df"]] > 0) {
+  ms_resid  <- if (nrow(resid_row) > 0 && resid_row[["Df"]] > 0 && !no_variation) {
     resid_row[["Mean Sq"]]
   } else {
     NA_real_
@@ -486,10 +501,11 @@ if (n_centre > 0) {
       '</div>'
     )
   } else {
+    jr_say("   Curvature:    not tested (no error estimate)")
     curvature_html <- paste0(
       '<div class="card">',
       '<h2>Curvature Test</h2>',
-      '<p>Curvature test could not be performed: no residual degrees of freedom, or no residual variation. Use at least two centre points.</p>',
+      '<p>Curvature test could not be performed: ', if (no_variation) 'the repeated runs show no variation at all, so there is no error estimate.' else 'no residual degrees of freedom. Use at least two centre points.', '</p>',
       '</div>'
     )
   }

@@ -376,6 +376,7 @@ OQ_COVERED = [
     r"^oq/", r"^repos/[^/]+/oq/",
     r"^wrapper/", r"^repos/[^/]+/wrapper/",
     r"^bin/",
+    r"^app/", r"^admin/streamlit_version\.txt$",       # tested by TC-APP-* since v5.1.4
     r"^admin/R_requirements\.txt$",
     r"^admin/python_requirements\.txt$",
     r"^admin/renv\.lock$",

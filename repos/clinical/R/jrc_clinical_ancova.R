@@ -33,7 +33,7 @@
 # docs/TROUBLESHOOTING.md entry 15.
 #
 # Author: Joep Rous
-# Version: 1.1
+# Version: 1.2
 
 # ---------------------------------------------------------------------------
 # Validated environment: pinned renv library + shared helpers (bin/)
@@ -134,6 +134,7 @@ if (anyDuplicated(dat$id) > 0) {
              "\n   Each subject must appear exactly once."))
 }
 if (!all(is.finite(dat$value))) stop("❌ Column 'value' must be finite numeric.")
+if (length(unique(dat$value)) == 1) stop("❌ All values in column 'value' are equal: there is no difference to test.")
 
 dat$group <- factor(dat$group)
 if (nlevels(dat$group) < 2) stop("❌ 'group' must have at least two levels.")

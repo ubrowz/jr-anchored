@@ -118,7 +118,7 @@ def guards_ok():
 
 QUALITY_CHECKS = ["Known answers", "Bad input", "Round trip",
                   "Tests can fail", "Independent review"]
-SCRIPT_PATTERN = re.compile(r"^(repos/[^/]+/)?(R|Python)/.+\.(R|py)$|^bin/")
+SCRIPT_PATTERN = re.compile(r"^(repos/[^/]+/)?(R|Python)/.+\.(R|py)$|^bin/|^app/.+\.py$")
 
 
 def quality_problems(record_text):

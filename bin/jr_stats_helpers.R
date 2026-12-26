@@ -338,8 +338,20 @@ jr_shelf_poolability <- function(batch, time, y, alpha = JR_ICH_POOL_ALPHA) {
   a_bat  <- stats::anova(fit_pooled, fit_parallel)
   p_interaction <- a_int$`Pr(>F)`[2]
   p_batch       <- a_bat$`Pr(>F)`[2]
+  F_interaction <- a_int$F[2]
+  F_batch       <- a_bat$F[2]
+  # Exactly straight or constant data: the residual is rounding noise, so equal
+  # slopes or batches must not be judged against it.
+  if (jr_is_rounding(a_int$RSS[2], y)) {
+    F_interaction <- if (jr_is_rounding(a_int$`Sum of Sq`[2], y)) 0 else Inf
+    p_interaction <- if (F_interaction == 0) 1 else 0
+  }
+  if (jr_is_rounding(a_bat$RSS[2], y)) {
+    F_batch <- if (jr_is_rounding(a_bat$`Sum of Sq`[2], y)) 0 else Inf
+    p_batch <- if (F_batch == 0) 1 else 0
+  }
   model <- if (p_interaction < alpha) "none" else if (p_batch < alpha) "partial" else "full"
   list(model = model, alpha = alpha,
-       p_interaction = p_interaction, F_interaction = a_int$F[2],
-       p_batch = p_batch, F_batch = a_bat$F[2])
+       p_interaction = p_interaction, F_interaction = F_interaction,
+       p_batch = p_batch, F_batch = F_batch)
 }

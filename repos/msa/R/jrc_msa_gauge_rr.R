@@ -27,7 +27,7 @@
 # Up to v1.0 Part and Operator were always tested against the residual and the
 # interaction was never pooled (code review 2026-10, MSA-01).
 #
-# Version: 1.2
+# Version: 1.3
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -74,7 +74,7 @@ if (!nzchar(Sys.getenv("RENV_PATHS_ROOT")) || !nzchar(Sys.getenv("JR_PROJECT_ROO
 source(file.path(Sys.getenv("JR_PROJECT_ROOT"), "bin", "jr_helpers.R"))
 jr_use_renv_library()
 
-SCRIPT_VERSION <- "1.2"   # single source for banner, report and JSON
+SCRIPT_VERSION <- "1.3"   # single source for banner, report and JSON
 
 suppressWarnings(suppressPackageStartupMessages({
   library(ggplot2)
@@ -409,9 +409,14 @@ if (n_reps < 2) {
 # ---------------------------------------------------------------------------
 # Two-way ANOVA with interaction
 # ---------------------------------------------------------------------------
+if (jr_is_rounding(sum((dat$value - mean(dat$value))^2), dat$value)) {
+  stop("\u274c All readings are equal: the gauge shows no difference between the parts, so %GRR cannot be calculated. Use parts that cover the process range, or a gauge with a finer resolution.")
+}
 fit     <- aov(value ~ part * operator, data = dat)
 aov_tbl <- summary(fit)[[1]]
 rownames(aov_tbl) <- trimws(rownames(aov_tbl))
+noise <- vapply(aov_tbl[["Sum Sq"]], jr_is_rounding, logical(1), y = dat$value)
+aov_tbl[noise, c("Sum Sq", "Mean Sq")] <- 0
 
 MS_part <- aov_tbl["part",          "Mean Sq"]
 MS_op   <- aov_tbl["operator",      "Mean Sq"]
@@ -420,11 +425,11 @@ MS_res  <- aov_tbl["Residuals",     "Mean Sq"]
 
 F_part  <- aov_tbl["part",          "F value"]
 F_op    <- aov_tbl["operator",      "F value"]
-F_int   <- aov_tbl["part:operator", "F value"]
+F_int   <- jr_f_ratio(MS_int, MS_res)
 
 p_part  <- aov_tbl["part",          "Pr(>F)"]
 p_op    <- aov_tbl["operator",      "Pr(>F)"]
-p_int   <- aov_tbl["part:operator", "Pr(>F)"]
+p_int   <- stats::pf(F_int, aov_tbl["part:operator", "Df"], aov_tbl["Residuals", "Df"], lower.tail = FALSE)
 
 df_part <- aov_tbl["part",          "Df"]
 df_op   <- aov_tbl["operator",      "Df"]
@@ -440,14 +445,14 @@ if (int_pooled) {
   # Interaction removed: pool it into repeatability and test against that
   df_res <- df_int + df_res
   MS_res <- (SS_int + SS_res) / df_res
-  F_part <- MS_part / MS_res
-  F_op   <- MS_op   / MS_res
+  F_part <- jr_f_ratio(MS_part, MS_res)
+  F_op   <- jr_f_ratio(MS_op, MS_res)
   p_part <- stats::pf(F_part, df_part, df_res, lower.tail = FALSE)
   p_op   <- stats::pf(F_op,   df_op,   df_res, lower.tail = FALSE)
 } else {
   # Interaction kept: Part and Operator are tested against the interaction
-  F_part <- MS_part / MS_int
-  F_op   <- MS_op   / MS_int
+  F_part <- jr_f_ratio(MS_part, MS_int)
+  F_op   <- jr_f_ratio(MS_op, MS_int)
   p_part <- stats::pf(F_part, df_part, df_int, lower.tail = FALSE)
   p_op   <- stats::pf(F_op,   df_op,   df_int, lower.tail = FALSE)
 }
